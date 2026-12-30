@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Arcana del Flautista — Ruleta de Tarot</title>
+  <title>Baraja del Flautista — Ruleta de Tarot</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet">
@@ -84,6 +84,8 @@
     .topbar-actions {
       display: flex;
       align-items: center;
+      flex-wrap: wrap;
+      justify-content: flex-end;
       gap: 8px;
       flex-shrink: 0;
     }
@@ -300,8 +302,15 @@
     .dm-toolbar {
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       gap: 8px;
       margin-bottom: 14px;
+    }
+
+    .dm-tech-note {
+      margin-left: auto;
+      font-size: 0.92rem;
+      color: var(--gold);
     }
 
     .dm-summary {
@@ -372,7 +381,7 @@
       color: #ff9cb0;
     }
 
-    /* Modal login DM */
+    /* Modales centrados */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -392,6 +401,7 @@
       border-radius: 14px;
       padding: 22px;
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+      animation: fadeReveal 0.2s ease;
     }
 
     .modal-box h3 {
@@ -418,6 +428,78 @@
       margin-bottom: 8px;
     }
 
+    /* Modal de Efecto de cartas */
+    .effects-modal-box {
+      width: min(760px, 96vw);
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      background: linear-gradient(180deg, #24103a, #150924);
+      border: 1px solid var(--gold);
+      border-radius: 16px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.82);
+      overflow: hidden;
+      animation: fadeReveal 0.2s ease;
+    }
+
+    .effects-modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 20px;
+      border-bottom: 1px solid rgba(226, 190, 106, 0.35);
+    }
+
+    .effects-modal-header h3 {
+      margin: 0;
+      font-family: 'Cinzel Decorative', Georgia, serif;
+      color: var(--gold);
+      font-size: 1.15rem;
+    }
+
+    .effects-rule-banner {
+      margin: 14px 20px 0;
+      padding: 12px 16px;
+      border-radius: 10px;
+      background: rgba(226, 190, 106, 0.12);
+      border: 1px solid rgba(226, 190, 106, 0.45);
+      color: #fff1cc;
+      font-size: 1.02rem;
+      line-height: 1.4;
+    }
+
+    .effects-modal-body {
+      padding: 16px 20px 20px;
+      overflow-y: auto;
+      display: grid;
+      gap: 12px;
+    }
+
+    .effect-card-row {
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: rgba(15, 6, 26, 0.78);
+      border: 1px solid rgba(226, 190, 106, 0.28);
+    }
+
+    .effect-card-row h4 {
+      margin: 0 0 6px;
+      font-family: 'Cinzel Decorative', Georgia, serif;
+      font-size: 0.96rem;
+      color: #fff3d1;
+    }
+
+    .effect-line {
+      margin: 4px 0 0;
+      font-size: 1rem;
+      line-height: 1.38;
+      color: var(--text);
+    }
+
+    .effect-line strong.norm { color: var(--gold); }
+    .effect-line strong.inv { color: #ff9cb0; }
+
     @keyframes fadeReveal {
       from { opacity: 0; transform: translateY(6px); }
       to { opacity: 1; transform: translateY(0); }
@@ -430,10 +512,11 @@
   <header class="topbar">
     <div class="topbar-title">
       <h1>Arcana del Flautista</h1>
-      <p>La rueda gira entre sombras y oro — sincronizada para toda la mesa</p>
+      <p>La rueda gira y el destino decide - ¿Cual será tu proxima carta?</p>
     </div>
     <div class="topbar-actions">
       <span class="dm-badge">Sesión DM activa</span>
+      <button id="btnEffectsTop" class="sec">Mostrar Efecto de cartas</button>
       <button id="btnOpenDm" class="dm-btn">Inicia DM</button>
     </div>
   </header>
@@ -447,18 +530,12 @@
 
       <div class="controls">
         <button id="btnSpin" class="primary">Invocar Giro</button>
-        <button id="btnReload" class="sec">Recargar nube</button>
-        <button id="btnExport" class="sec">Exportar JSON</button>
-        <button id="btnImport" class="sec">Importar JSON</button>
-        <input type="file" id="fileImport" accept=".json,application/json">
       </div>
 
       <div class="meta-bar">
         <label><input type="checkbox" id="sp" checked> Gastar carta al revelar</label>
         <span id="n"></span>
       </div>
-
-      <div class="status" id="st">Consultando el oráculo (Supabase)...</div>
 
       <div class="tarot-reading" id="r">
         <span class="tarot-badge">Mesa de adivinación</span>
@@ -493,10 +570,29 @@
       <button id="btnCheckAll" class="sec">Recuperar todas</button>
       <button id="btnUncheckAll" class="sec">Desmarcar todas</button>
       <button id="btnInvertChecks" class="sec">Invertir selección</button>
+      <button id="btnReload" class="sec">Recargar nube</button>
+      <button id="btnExport" class="sec">Exportar JSON</button>
+      <button id="btnImport" class="sec">Importar JSON</button>
+      <input type="file" id="fileImport" accept=".json,application/json">
+      <span class="dm-tech-note" id="st">Sincronizando con Supabase...</span>
     </div>
 
     <div class="card-checklist" id="cardChecklist"></div>
   </section>
+
+  <!-- Modal de Efecto de cartas (Jugador y DM) -->
+  <div class="modal-backdrop" id="effectsModal" aria-hidden="true">
+    <div class="effects-modal-box" role="dialog" aria-modal="true" aria-labelledby="effectsTitle">
+      <div class="effects-modal-header">
+        <h3 id="effectsTitle">Efecto de las cartas</h3>
+        <button id="btnCloseEffects" class="sec">Cerrar</button>
+      </div>
+      <div class="effects-rule-banner">
+        <b>Regla de inversión:</b> 1 de cada 4 cartas (<b>25% de probabilidad</b>) sale en su versión <b>invertida</b>; el resto salen en su versión normal.
+      </div>
+      <div class="effects-modal-body" id="effectsList"></div>
+    </div>
+  </div>
 
   <!-- Modal de inicio de sesión DM -->
   <div class="modal-backdrop" id="dmModal" aria-hidden="true">
@@ -519,7 +615,7 @@
     const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_kNzDIPTTaglezCuRHR-QzA_JXqQr1vI';
     const PARTIDA_ID = 'flautista';
     const BACKUP_KEY = 'rf_flautista_backup_v1';
-    const DM_PASSCODE = 'flautista-dm'; // Cambia esta clave antes de publicar
+    const DM_PASSCODE = 'flautista-dm';
 
     const D = `0 El Loco|TS Sab CD 18 (30 ft): cada turno 1d6; 1-2 atacan a un aliado, 3-4 bailan, 5-6 huyen|TS Sab CD 18 (30 ft): cada turno 1d6; 1-2 atacan a un aliado, 3-4 bailan, 5-6 huyen, y además desventaja en todas sus tiradas durante 1 ronda
 I El Mago|Lanza gratis un conjuro de nivel 3 o menor|Lanza gratis un conjuro de nivel 6 o menor, elegido al azar
@@ -555,6 +651,8 @@ XXI El Mundo|Repite el efecto normal de una carta ya gastada|Repite el efecto in
     const dmModal = document.getElementById('dmModal');
     const dmPassInput = document.getElementById('dmPassInput');
     const dmError = document.getElementById('dmError');
+    const effectsModal = document.getElementById('effectsModal');
+    const effectsList = document.getElementById('effectsList');
     const btnOpenDm = document.getElementById('btnOpenDm');
 
     const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
@@ -583,6 +681,27 @@ XXI El Mundo|Repite el efecto normal de una carta ya gastada|Repite el efecto in
           const [a, b, e] = s.split('|').map(v => (v || '').trim());
           return { t: a || 'Sin título', n: b || '', i: e || '' };
         });
+    }
+
+    function renderEffectsModal() {
+      effectsList.innerHTML = it.map((card) => `
+        <article class="effect-card-row">
+          <h4>${card.t}</h4>
+          <p class="effect-line"><strong class="norm">Normal:</strong> ${card.n || 'Sin efecto normal definido.'}</p>
+          <p class="effect-line"><strong class="inv">Invertida:</strong> ${card.i || 'Sin efecto invertido definido.'}</p>
+        </article>
+      `).join('');
+    }
+
+    function openEffectsModal() {
+      renderEffectsModal();
+      effectsModal.classList.add('open');
+      effectsModal.setAttribute('aria-hidden', 'false');
+    }
+
+    function closeEffectsModal() {
+      effectsModal.classList.remove('open');
+      effectsModal.setAttribute('aria-hidden', 'true');
     }
 
     function rebuildRemaining() {
@@ -819,7 +938,7 @@ XXI El Mundo|Repite el efecto normal de una carta ya gastada|Repite el efecto in
         .maybeSingle();
 
       if (error) {
-        setStatus(`Oráculo sin señal (${error.message}) — respaldo local activo.`);
+        setStatus(`Sin conexión (${error.message}) — respaldo local activo.`);
         try {
           const bak = JSON.parse(localStorage.getItem(BACKUP_KEY) || 'null');
           hydrateState(bak || { deck: D, spent: [] });
@@ -836,7 +955,7 @@ XXI El Mundo|Repite el efecto normal de una carta ya gastada|Repite el efecto in
       }
 
       applyRow(data);
-      setStatus('Sincronizado con el oráculo (Supabase en vivo).');
+      setStatus('Sincronizado con Supabase.');
     }
 
     async function saveToCloud(lastCard = null, bumpSpin = false) {
@@ -857,9 +976,9 @@ XXI El Mundo|Repite el efecto normal de una carta ya gastada|Repite el efecto in
         .upsert(payload, { onConflict: 'id' });
 
       if (error) {
-        setStatus(`Error al grabar en la nube: ${error.message}`);
+        setStatus(`Error al guardar: ${error.message}`);
       } else {
-        setStatus('Cambios guardados en Supabase.');
+        setStatus('Guardado en Supabase.');
       }
     }
 
@@ -979,10 +1098,26 @@ XXI El Mundo|Repite el efecto normal de una carta ya gastada|Repite el efecto in
       ev.target.value = '';
     }
 
+    document.getElementById('btnEffectsTop').addEventListener('click', openEffectsModal);
+    document.getElementById('btnCloseEffects').addEventListener('click', closeEffectsModal);
+    effectsModal.addEventListener('click', (e) => {
+      if (e.target === effectsModal) closeEffectsModal();
+    });
+
     btnOpenDm.addEventListener('click', openDmModal);
     document.getElementById('btnCancelDm').addEventListener('click', closeDmModal);
+    dmModal.addEventListener('click', (e) => {
+      if (e.target === dmModal) closeDmModal();
+    });
     document.getElementById('btnConfirmDm').addEventListener('click', confirmDmLogin);
     dmPassInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') confirmDmLogin(); });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeEffectsModal();
+        closeDmModal();
+      }
+    });
 
     document.getElementById('btnBackWheel').addEventListener('click', () => {
       document.body.classList.remove('dm-view');
