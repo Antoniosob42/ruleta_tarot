@@ -1,0 +1,224 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Ruleta del Flautista</title>
+<style>body{margin:0;font:15px Georgia,serif;background:#1b1026;color:#eee;display:flex;gap:16px;padding:16px;flex-wrap:wrap}
+textarea{width:420px;height:560px;background:#2a1a3a;color:#eee;border:1px solid #6a4a8a;font:13px monospace}
+button{padding:10px 16px;font-size:15px;background:#7b3fa0;color:#fff;border:0;border-radius:6px;cursor:pointer;margin:4px 4px 4px 0}
+button.sec{background:#472863}
+#r{margin-top:10px;padding:12px;background:#2a1a3a;border-left:5px solid #b06ad8;min-height:70px;max-width:560px}
+#usedBox{margin-top:10px;padding:10px;background:#221330;border:1px solid #53366e;border-radius:6px;max-width:560px;font-size:13px}
+h3{margin:0 0 6px}.inv{border-color:#d84a4a}
+.status{font-size:12px;color:#d6b8f2;margin:6px 0;max-width:560px}</style></head><body>
+<div>
+  <p>Una carta por línea: <b>Título | efecto normal | efecto invertido</b></p>
+  <textarea id="d"></textarea><br>
+  <button onclick="applyDeck(true)">Aplicar (reinicia gastadas)</button>
+  <button class="sec" onclick="applyDeck(false)">Aplicar (mantiene gastadas)</button>
+</div>
+<div>
+  <canvas id="c" width="560" height="560"></canvas><br>
+  <button onclick="spin()">Girar</button>
+  <button class="sec" onclick="resetDeck()">Restaurar mazo</button>
+  <button class="sec" onclick="linkEstadoJson()">Vincular Estado.json</button>
+  <button class="sec" onclick="reloadFromDisk()">Recargar Estado.json</button>
+  <label><input type="checkbox" id="sp" checked> Gastar carta</label> <span id="n"></span>
+  <div class="status" id="st">Modo: comprobando Estado.json...</div>
+  <div id="r">Gira la ruleta.</div>
+  <div id="usedBox"><b>Cartas gastadas:</b> <span id="usedList">ninguna</span></div>
+</div>
+<script>
+const D=`0 El Loco|TS Sab CD 18 (30 ft): cada turno 1d6; 1-2 atacan a un aliado, 3-4 bailan, 5-6 huyen|TS Sab CD 18 (30 ft): cada turno 1d6; 1-2 atacan a un aliado, 3-4 bailan, 5-6 huyen, y además desventaja en todas sus tiradas durante 1 ronda
+I El Mago|Lanza gratis un conjuro de nivel 3 o menor|Lanza gratis un conjuro de nivel 6 o menor, elegido al azar
+II La Sacerdotisa|Un jugador: TS Sab o dice la verdad y recibe 4d8 de daño psíquico|Un jugador: TS Sab o no puede lanzar conjuros durante 2 turnos
+III La Emperatriz|Hechiza a 1d4+2 NPCs, que luchan por él|Hechiza a 2d4+2 parroquianos y a un jugador (TS Sab) durante 1 turno
+IV El Emperador|TS Sab (30 ft) o caen derribados|TS Sab (30 ft): quedan derribados y asustados hasta el final de su siguiente turno
+V El Hierofante|Sus aliados: ventaja en ataques y 10 PG temporales|Sus aliados ganan +2 a la CA y los jugadores sufren -2 a TS durante 1 ronda
+VI Los Enamorados|Vincula a 2 criaturas: la mitad del daño de una lo sufre la otra|Vincula a 2 jugadores: lo que cura a uno se resta al otro
+VII El Carro|Doble velocidad y teletransporte de 60 ft|Teletransporte de 60 ft intercambiando de sitio con un jugador
+VIII La Fuerza|Un parroquiano se vuelve ogro aliado|Dos parroquianos se vuelven ogros; uno de ellos ataca a su vecino
+IX El Ermitaño|Oscuridad de 30 ft e invisibilidad hasta su siguiente turno|Oscuridad de 30 ft e invisibilidad hasta su siguiente turno; además, TS Con o quedan sordos (desventaja en concentración)
+X La Rueda de la Fortuna|1d6: par jugadores con desventaja en TS, impar con ventaja (1 ronda)|1d6: par jugadores con desventaja en TS, impar con ventaja, pero el efecto dura 3 rondas
+XI La Justicia|Devuelve a un jugador el mayor daño que le hizo esta ronda|Devuelve a un jugador el doble del mayor daño que le hizo esta ronda
+XII El Colgado|Un jugador cambia su gravedad hacia arriba (TS Fue o Des), recibiendo el daño de caída correspondiente y pudiendo quedar derribado|Dos jugadores cambian su gravedad hacia arriba (TS Fue o Des), recibiendo el daño de caída correspondiente y pudiendo quedar derribados
+XIII La Muerte|8d8 de daño necrótico a un objetivo (TS Con mitad)|8d8 de daño necrótico a cada enemigo; además, cada parroquiano muerto se levanta con 1 PG
+XIV La Templanza|2 aliados recuperan 4d8+10 PG y pierden condiciones|Todos los aliados recuperan 4d8+10 PG y pierden condiciones
+XV El Diablo|Invoca un diablo con púas (CR 5) durante 1 minuto|Invoca un diablo de hueso (CR 9) durante 1 minuto
+XVI La Torre|Derrumbe de 20 ft: 6d6 contundente + 6d6 fuego (TS Des mitad)|Derrumbe de 30 ft: 8d6 contundente + 8d6 fuego (TS Des mitad)
+XVII La Estrella|Un jugador: +1d10 al ataque, pero recibe 2d10 de daño psíquico si impacta|Falsa esperanza: un jugador tiene ventaja al ataque, pero falla automáticamente
+XVIII La Luna|TS Sab o quedan asustados viendo sus pesadillas|TS Sab o quedan asustados viendo sus pesadillas; además, 4d6 de daño psíquico y pierden concentración automáticamente
+XIX El Sol|TS Con o cegados 1 ronda; revela criaturas invisibles|TS Con o cegados 1 minuto y reciben 4d8 de daño radiante; revela criaturas invisibles
+XX El Juicio|Parroquianos caídos se levantan con 10 PG bajo su control|Parroquianos caídos se levantan con 25 PG bajo su control y atacan con ventaja
+XXI El Mundo|Repite el efecto normal de una carta ya gastada|Repite el efecto invertido de una carta ya gastada`;
+
+const d=document.getElementById('d'),c=document.getElementById('c'),x=c.getContext('2d'),r=document.getElementById('r'),st=document.getElementById('st');
+let it=[],rem=[],spent=[],ang=0,busy=0,fileHandle=null,serverMode=false;
+
+function parseDeck(text){
+  return text.split('\n').map(s=>s.trim()).filter(Boolean).map(s=>{
+    const [a,b,e]=s.split('|').map(v=>v.trim());
+    return {t:a,n:b||'',i:e||''};
+  });
+}
+
+function setStatus(msg){st.textContent=msg;}
+
+function hydrateState(obj){
+  const hasDeck = obj && typeof obj.deck === 'string' && obj.deck.trim().length > 0;
+  d.value = hasDeck ? obj.deck : D;
+  it = parseDeck(d.value);
+  spent = (obj && Array.isArray(obj.spent)) ? obj.spent.filter(t => it.some(card => card.t === t)) : [];
+  rebuildRemaining();
+  renderUsed();
+  draw();
+}
+
+function rebuildRemaining(){
+  const spentSet=new Set(spent);
+  rem=[];
+  it.forEach((card,idx)=>{if(!spentSet.has(card.t))rem.push(idx);});
+}
+
+function renderUsed(){
+  document.getElementById('usedList').textContent=spent.length?spent.join(', '):'ninguna';
+}
+
+async function saveEstadoJson(){
+  const payload={deck:d.value,spent,updatedAt:new Date().toISOString()};
+  try{localStorage.setItem('rf_estado_backup',JSON.stringify(payload));}catch(e){}
+
+  if(serverMode){
+    try{
+      const res=await fetch('./Estado.json',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(payload,null,2)
+      });
+      if(res.ok){setStatus('Guardado en Estado.json (servidor local).');return;}
+    }catch(e){}
+  }
+
+  if(fileHandle){
+    try{
+      const writable=await fileHandle.createWritable();
+      await writable.write(JSON.stringify(payload,null,2));
+      await writable.close();
+      setStatus('Guardado en Estado.json (archivo vinculado).');
+      return;
+    }catch(e){
+      setStatus('No se pudo escribir Estado.json (vuelve a vincularlo).');
+    }
+  }else{
+    setStatus('Sin escritura directa en disco: usa el servidor local o pulsa "Vincular Estado.json".');
+  }
+}
+
+async function reloadFromDisk(){
+  if(location.protocol!=='file:'){
+    try{
+      const res=await fetch('./Estado.json?t='+Date.now(),{cache:'no-store'});
+      if(res.ok){
+        const data=await res.json();
+        serverMode=true;
+        hydrateState(data);
+        setStatus('Cargado desde Estado.json (servidor local).');
+        return;
+      }
+    }catch(e){}
+  }
+  if(fileHandle){
+    try{
+      const file=await fileHandle.getFile();
+      const data=JSON.parse(await file.text());
+      hydrateState(data);
+      setStatus('Cargado desde Estado.json (archivo vinculado).');
+      return;
+    }catch(e){}
+  }
+  try{
+    const bak=JSON.parse(localStorage.getItem('rf_estado_backup')||'null');
+    if(bak){hydrateState(bak);setStatus('Cargado desde respaldo local (vincula Estado.json para guardar en disco).');return;}
+  }catch(e){}
+  hydrateState({deck:D,spent:[]});
+  setStatus('Estado inicial cargado (no se encontró Estado.json).');
+}
+
+async function linkEstadoJson(){
+  if(!window.showOpenFilePicker){
+    alert('Tu navegador no soporta escritura directa en archivos. Usa el servidor local incluido.');
+    return;
+  }
+  try{
+    const [handle]=await window.showOpenFilePicker({
+      types:[{description:'JSON',accept:{'application/json':['.json']}}],
+      multiple:false
+    });
+    fileHandle=handle;
+    const file=await fileHandle.getFile();
+    const data=JSON.parse(await file.text());
+    hydrateState(data);
+    setStatus('Vinculado a '+file.name+'. Cada giro actualizará el archivo.');
+  }catch(e){}
+}
+
+function applyDeck(resetSpent){
+  it=parseDeck(d.value);
+  if(resetSpent)spent=[];
+  else spent=spent.filter(t=>it.some(card=>card.t===t));
+  rebuildRemaining();
+  renderUsed();
+  draw();
+  r.innerHTML='Gira la ruleta.';
+  saveEstadoJson();
+}
+
+function resetDeck(){
+  spent=[];
+  rebuildRemaining();
+  renderUsed();
+  draw();
+  r.innerHTML='Mazo restaurado.';
+  saveEstadoJson();
+}
+
+function draw(){
+  x.clearRect(0,0,560,560);
+  const n=rem.length;
+  document.getElementById('n').textContent=n+' cartas ('+spent.length+' gastadas)';
+  if(!n){x.fillStyle='#fff';x.font='18px Georgia';x.fillText('Baraja agotada',220,280);return;}
+  const s=2*Math.PI/n;
+  for(let k=0;k<n;k++){
+    const a=ang+k*s;
+    x.beginPath();x.moveTo(280,280);x.arc(280,280,250,a,a+s);
+    x.fillStyle='hsl('+(k*360/n)+',45%,'+(k%2?30:38)+'%)';
+    x.fill();x.strokeStyle='#1b1026';x.stroke();
+    x.save();x.translate(280,280);x.rotate(a+s/2);x.fillStyle='#fff';
+    x.font=(n>16?12:15)+'px Georgia';x.textAlign='right';
+    x.fillText(it[rem[k]].t.slice(0,24),240,5);x.restore();
+  }
+  x.beginPath();x.moveTo(280,18);x.lineTo(268,-2);x.lineTo(292,-2);x.fillStyle='#fff';x.fill();
+  x.beginPath();x.moveTo(266,6);x.lineTo(294,6);x.lineTo(280,40);x.fill();
+}
+
+function spin(){
+  if(busy||!rem.length)return;
+  busy=1;
+  const n=rem.length,s=2*Math.PI/n,k=Math.floor(Math.random()*n),a0=ang;
+  const a1=-Math.PI/2-(k+.2+Math.random()*.6)*s-2*Math.PI*(6+Math.random()*3),t0=performance.now();
+  (function f(t){
+    const p=Math.min(1,(t-t0)/4500);
+    ang=a0+(a1-a0)*(1-Math.pow(1-p,3));
+    draw();
+    if(p<1)return requestAnimationFrame(f);
+    const q=it[rem[k]],inv=q.i&&Math.random()<.25;
+    r.className=inv?'inv':'';r.id='r';
+    r.innerHTML='<h3>'+q.t+(inv?' (INVERTIDA)':'')+'</h3>'+(inv?q.i:q.n);
+    if(document.getElementById('sp').checked){
+      if(!spent.includes(q.t))spent.push(q.t);
+      rem.splice(k,1);
+      renderUsed();
+      saveEstadoJson();
+    }
+    ang=0;busy=0;setTimeout(draw,300);
+  })(t0);
+}
+
+reloadFromDisk();
+</script></body></html>
