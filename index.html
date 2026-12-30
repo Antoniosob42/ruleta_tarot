@@ -134,24 +134,16 @@
       margin: 0 auto;
     }
 
-    .wheel-wrap {
-      position: relative;
-      width: min(540px, 92vw);
-      aspect-ratio: 1 / 1;
-      display: grid;
-      place-items: center;
-      border-radius: 50%;
-      padding: 12px;
-      background: radial-gradient(circle, rgba(226, 190, 106, 0.22), rgba(226, 190, 106, 0.04) 68%, transparent 72%);
-      box-shadow: 0 0 48px rgba(123, 63, 160, 0.35), 0 0 24px rgba(226, 190, 106, 0.18);
-    }
-
-    canvas {
-      width: 100%;
-      height: 100%;
-      display: block;
-      border-radius: 50%;
-    }
+    .table{position:relative;display:flex;gap:clamp(14px,6vw,70px);justify-content:center;perspective:1400px;padding:22px 0;width:100%}
+    .deck,.slot{position:relative;width:min(210px,39vw);aspect-ratio:300/520}
+    .deck{cursor:pointer}.deck:hover .dk:first-child{filter:brightness(1.15)}
+    .dk{position:absolute;inset:0;border-radius:12px;background:#241033;border:2px solid #b8923f;box-shadow:0 3px 8px rgba(0,0,0,.6);overflow:hidden}
+    .dk svg,.fl svg,.slot svg{width:100%;height:100%;display:block}
+    .slot svg{border-radius:12px;box-shadow:0 10px 26px rgba(0,0,0,.65)}
+    .empty,.ghost{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:12px;border:2px dashed rgba(226,190,106,.4);border-radius:12px;color:var(--muted);font-style:italic}
+    .tc.flip{transform:rotate(180deg)}
+    .fl{position:absolute;z-index:20;transform-style:preserve-3d;pointer-events:none}
+    .ff,.fb{position:absolute;inset:0;-webkit-backface-visibility:hidden;backface-visibility:hidden;border-radius:12px;overflow:hidden}.fb{transform:rotateY(180deg)}
 
     .controls {
       display: flex;
@@ -511,12 +503,13 @@
   <!-- Vista principal (Jugadores / Mesa) -->
   <main class="app">
     <section class="stage card-box">
-      <div class="wheel-wrap">
-        <canvas id="c" width="560" height="560"></canvas>
+      <div class="table" id="table">
+        <div class="deck" id="deck" title="Sacar carta"></div>
+        <div class="slot" id="slot"><div class="ghost">Tu carta aparecerá aquí</div></div>
       </div>
 
       <div class="controls">
-        <button id="btnSpin" class="primary">Invocar Giro</button>
+        <button id="btnSpin" class="primary">Sacar carta</button>
       </div>
 
       <div class="meta-bar">
@@ -525,8 +518,8 @@
 
       <div class="tarot-reading" id="r">
         <span class="tarot-badge">Mesa de adivinación</span>
-        <h3>Gira la ruleta</h3>
-        <p>El destino de la partida aguarda tras el próximo giro.</p>
+        <h3>Saca una carta</h3>
+        <p>El destino de la partida aguarda tras la próxima carta.</p>
       </div>
 
       <div id="usedBox"><b>Arcanos gastados:</b> <span id="usedList">ninguno</span></div>
@@ -547,7 +540,7 @@
       </div>
       <div class="controls">
         <button id="btnSaveDm" class="primary">Guardar cambios</button>
-        <button id="btnBackWheel" class="sec">Volver a la ruleta</button>
+        <button id="btnBackWheel" class="sec">Volver a la baraja</button>
         <button id="btnLogoutDm" class="sec">Cerrar sesión DM</button>
       </div>
     </div>
@@ -626,8 +619,9 @@ XIX El Sol|TS Con o cegados 1 ronda; revela criaturas invisibles|TS Con o cegado
 XX El Juicio|Parroquianos caídos se levantan con 10 PG bajo su control|Parroquianos caídos se levantan con 25 PG bajo su control y atacan con ventaja
 XXI El Mundo|Repite el efecto normal de una carta ya gastada|Repite el efecto invertido de una carta ya gastada`;
 
-    const c = document.getElementById('c');
-    const x = c.getContext('2d');
+    const deckEl = document.getElementById('deck');
+    const slotEl = document.getElementById('slot');
+    const tableEl = document.getElementById('table');
     const r = document.getElementById('r');
     const st = document.getElementById('st');
     const historyList = document.getElementById('historyList');
@@ -648,7 +642,6 @@ XXI El Mundo|Repite el efecto normal de una carta ya gastada|Repite el efecto in
     let spent = [];
     let draftAvailable = new Set();
     let sessionHistory = [];
-    let ang = 0;
     let busy = 0;
     let lastSeenNonce = 0;
     let isDmLogged = sessionStorage.getItem('rf_dm_auth') === '1';
@@ -692,9 +685,11 @@ XXI El Mundo|Repite el efecto normal de una carta ya gastada|Repite el efecto in
     function rebuildRemaining() {
       const spentSet = new Set(spent);
       rem = [];
-      it.forEach((card, idx) => {
-        if (!spentSet.has(card.t)) rem.push(idx);
-      });
+      it.forEach((card, idx) => { if (!spentSet.has(card.t)) rem.push(idx); });
+      if (!rem.length && it.length) {
+        spent = [];
+        rem = it.map((_, idx) => idx);
+      }
     }
 
     function renderUsed() {
@@ -720,6 +715,7 @@ XXI El Mundo|Repite el efecto normal de una carta ya gastada|Repite el efecto in
         <h3>${card.t}</h3>
         <p>${inv ? (card.i || '') : (card.n || '')}</p>
       `;
+      slotEl.innerHTML = faceSVG(card, inv);
       if (recordHist) pushHistory(card);
     }
 
@@ -785,122 +781,73 @@ XXI El Mundo|Repite el efecto normal de una carta ya gastada|Repite el efecto in
       draw();
     }
 
-    function draw() {
-      const size = 560;
-      const cx = size / 2;
-      const cy = size / 2;
-      const outerR = 266;
-      const wheelR = 244;
-      const innerR = 44;
+    const esc = s => String(s).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
 
-      x.clearRect(0, 0, size, size);
+/* Dorso y cartas en SVG, sin imágenes */
+function backSVG() {
+  const rays = Array.from({length:24}, (_, i) => `<path transform="rotate(${i*15} 150 260)" d="M150 225V142"/>`).join('');
+  return `<svg viewBox="0 0 300 520" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="#e2be6a" stroke-width="2"><rect width="300" height="520" fill="#241033" stroke="none"/><rect x="12" y="12" width="276" height="496" rx="8"/><rect x="24" y="24" width="252" height="472" stroke-dasharray="4 4"/>${rays}<circle cx="150" cy="260" r="118"/><circle cx="150" cy="260" r="86" fill="#3a1757"/><circle cx="150" cy="260" r="34" fill="#241033"/><path d="M150 232l8 20 20 8-20 8-8 20-8-20-20-8 20-8zM150 40l9 14-9 14-9-14zM150 452l9 14-9 14-9-14z" fill="#e2be6a"/></svg>`;
+}
+const K='#1a1020',R='#c0392b',B='#2e5e9e',Y='#f2c230',V='#4e8a52',W='#fdf6e3',S='#f0c8a0',N='#8a8f99',M='#7a4a9a',T='#8a5a2b',A='#9fd0e8',O='#e98b3a';
+const P = (d, f='none') => `<path d="${d}" fill="${f}"/>`;
+const C = (x, y, r, f='none') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`;
+const Q = (x, y, w, h, f) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}"/>`;
+const fig = (x, y, c, z=1, extra='') => `<g transform="translate(${x} ${y}) scale(${z})">${P('M-14-52H14L36 60H-36Z',c)}${P('M-14-46L-38 0M14-46L38 0')}${C(0,-70,18,S)}${P('M-7-73h2M5-73h2M-6-62q6 4 12 0')}${extra}</g>`;
+const crown = (x, y) => P(`M${x-20} ${y}v-24l10 11 10-17 10 17 10-11v24z`, Y);
+const star = (x, y, r, f=Y) => P('M'+Array.from({length:16},(_,i)=>{const a=i*Math.PI/8,d=i%2?r*.45:r;return `${(x+d*Math.sin(a)).toFixed(1)} ${(y-d*Math.cos(a)).toFixed(1)}`}).join('L')+'Z', f);
+const sun = (x, y, r) => star(x,y,r*1.6,O)+C(x,y,r,Y)+P(`M${x-r/2} ${y-4}h6M${x+r/2-6} ${y-4}h6M${x-r/3} ${y+r/3}q${r/3} ${r/4} ${r/1.5} 0`);
+const pillar = (x, f) => Q(x,110,34,280,f)+Q(x-7,96,48,18,Y);
+const wings = (y, f) => P(`M140 ${y}Q80 ${y-90} 40 ${y-40}L70 ${y-25} 48 ${y} 90 ${y+5} 75 ${y+35}Z`,f)+P(`M160 ${y}Q220 ${y-90} 260 ${y-40}L230 ${y-25} 252 ${y} 210 ${y+5} 225 ${y+35}Z`,f);
+const water = P('M12 390q35-14 70 0t70 0t70 0t66 0V448H12Z',B);
 
-      const ringGrad = x.createRadialGradient(cx, cy, wheelR - 10, cx, cy, outerR + 8);
-      ringGrad.addColorStop(0, '#c89d45');
-      ringGrad.addColorStop(0.55, '#f6de9c');
-      ringGrad.addColorStop(1, '#6f4e18');
-      x.beginPath();
-      x.arc(cx, cy, outerR, 0, Math.PI * 2);
-      x.fillStyle = ringGrad;
-      x.fill();
+// numeral -> [cielo, suelo, escena]
+const ART = {
+ '0':[Y,V,()=>sun(230,120,24)+P('M12 390H190L215 448H12Z',T)+P('M80 260L215 190',T)+C(222,185,20,R)+fig(135,330,V,1.15,crown(0,-86))+C(215,370,16,W)+C(232,352,11,W)+P('M205 383v18M224 383v14')],
+ 'I':[Y,V,()=>P('M150 112c-20-24-48-24-48 0s28 24 48 0c20-24 48-24 48 0s-28 24-48 0')+fig(150,280,R)+P('M188 280L212 170',W)+Q(60,320,180,18,T)+Q(70,338,12,70,T)+Q(218,338,12,70,T)+P('M80 290h30q0 24-15 24t-15-24M95 314v6',Y)+C(150,305,14,Y)+P('M188 316l42-22M196 300l10 18',N)],
+ 'II':[B,N,()=>pillar(36,'#333')+pillar(230,W)+fig(150,320,A,1.3,crown(0,-86))+Q(132,300,36,48,W)+P('M140 312h20M140 324h20M140 336h20')+P('M105 395q45 45 90 0q-45 20-90 0Z',Y)],
+ 'III':[Y,V,()=>Q(95,180,110,190,R)+fig(150,320,W,1.3,crown(0,-86))+C(225,330,22,R)+P('M225 318a8 8 0 1 0 .1 0M225 334v14M218 341h14',W)+[40,62,84,216,238,260].map(x=>P(`M${x} 440V390M${x} 395l-8-14M${x} 395l8-14`,Y)).join('')],
+ 'IV':[O,T,()=>Q(80,150,140,240,N)+C(80,150,18,N)+C(220,150,18,N)+fig(150,320,R,1.35,P('M-13-62Q0-20 13-62Q0-50-13-62',W)+crown(0,-86))+P('M198 320V200',Y)+C(198,190,13,Y)],
+ 'V':[N,R,()=>pillar(36,'#ddd')+pillar(230,'#ddd')+fig(150,300,R,1.3,crown(0,-86)+crown(0,-104))+P('M205 370V170M190 190h30M194 210h22',Y)+fig(90,400,W,.6)+fig(210,400,B,.6)],
+ 'VI':[A,V,()=>sun(150,110,22)+wings(205,R)+fig(150,240,M,.8)+fig(85,370,S,1)+fig(215,370,B,1)+P('M150 340c-30-30-12-50 0-30c12-20 30 0 0 30Z',R)],
+ 'VII':[B,N,()=>Q(70,130,160,28,B)+[95,130,170,205].map(x=>star(x,144,9)).join('')+P('M80 158v150M220 158v150')+fig(150,260,Y,1,crown(0,-86))+Q(75,285,150,85,T)+C(85,375,28,Y)+C(215,375,28,Y)+fig(125,415,W,.55)+fig(175,415,'#333',.55)],
+ 'VIII':[Y,V,()=>P('M150 120c-20-24-48-24-48 0s28 24 48 0c20-24 48-24 48 0s-28 24-48 0')+fig(105,330,W,1.25)+star(200,330,62,T)+C(200,330,36,O)+C(188,320,4,K)+C(212,320,4,K)+P('M192 340h16l-8 9ZM182 352q18 14 36 0')+Q(175,372,70,30,O)],
+ 'IX':['#3d4a6b',W,()=>P('M12 390L90 300 140 390 200 330 288 390V448H12Z',W)+fig(140,300,N,1.4,P('M-24-55Q0-115 24-55Q0-100-24-55',N))+P('M90 390V180',T)+Q(178,238,40,50,O)+star(198,263,17)],
+ 'X':[A,N,()=>C(150,265,105,O)+C(150,265,75,W)+C(150,265,20,Y)+[0,45,90,135].map(a=>`<path transform="rotate(${a} 150 265)" d="M45 265H255"/>`).join('')+fig(150,150,B,.55,crown(0,-86))+[[48,110],[252,110],[48,420],[252,420]].map(p=>star(...p,16,W)).join('')],
+ 'XI':[M,N,()=>pillar(36,N)+pillar(230,N)+fig(150,320,R,1.3,crown(0,-86))+P('M198 320V165M188 280h20',W)+P('M70 230h60M100 230v40',Y)+P('M55 280l15-50 15 50q-15 18-30 0ZM115 280l15-50 15 50q-15 18-30 0Z',Y)],
+ 'XII':[A,V,()=>Q(55,110,20,300,T)+Q(225,110,20,300,T)+Q(45,105,210,24,T)+P('M150 129v45')+C(150,332,34,Y)+`<g transform="rotate(180 150 250)">${fig(150,250,R,1.2)}</g>`],
+ 'XIII':[O,'#333',()=>sun(230,370,22)+fig(135,330,'#222',1.35)+C(135,235,26,W)+C(126,230,6,K)+C(144,230,6,K)+P('M124 250h22M130 246v9M138 246v9')+P('M200 420L215 140',T)+P('M215 140Q130 100 75 190Q140 140 214 162Z',N)],
+ 'XIV':[A,V,()=>water+sun(150,105,17)+wings(230,R)+fig(150,320,W,1.3)+P('M95 265h32l-8 25h-16ZM175 320h32l-8 25h-16Z',Y)+P('M122 272Q175 270 190 318',B)],
+ 'XV':['#3a2030',T,()=>wings(210,'#555')+P('M122 165Q80 150 90 105Q105 140 138 145ZM178 165Q220 150 210 105Q195 140 162 145Z',W)+fig(150,270,R,1.3)+star(150,155,16)+Q(110,330,80,40,N)+fig(70,390,S,.65)+fig(230,390,S,.65)+P('M135 360Q100 400 75 355M165 360Q200 400 225 355',Y)],
+ 'XVI':['#2b3050','#444',()=>Q(105,170,90,240,N)+P('M105 170v-24h20v14h15v-14h20v14h15v-14h20v24Z',N)+Q(135,230,30,40,O)+Q(135,320,30,40,O)+P('M270 75L205 130H235L170 185 195 140H170L225 75Z',Y)+`<g transform="rotate(-35 90 130)">${crown(90,130)}</g>`+`<g transform="rotate(140 60 290)">${fig(60,290,R,.65)}</g>`+P('M105 215q-35-20-10-55q0 25 25 25M195 260q40-10 30-55q-5 25-30 25',O)],
+ 'XVII':['#2c4a8c',V,()=>water+star(150,155,55)+[[60,120],[240,120],[45,200],[255,200],[75,260],[225,260],[150,250]].map(p=>star(...p,14,W)).join('')+fig(125,355,S,1)+P('M160 350l30-8 6 28-28 8Z',O)+P('M194 368Q225 385 215 425',A)],
+ 'XVIII':['#4b3a7a',V,()=>water+C(150,160,52,Y)+P('M168 115Q120 130 130 160L118 172 135 178Q135 205 170 205Q140 160 168 115Z',O)+Q(30,240,38,120,N)+Q(232,240,38,120,N)+[[95,365,W],[205,365,T]].map(([x,y,f])=>P(`M${x-18} ${y+25}L${x-10} ${y-20} ${x-8} ${y-48} ${x+4} ${y-28} ${x+16} ${y-40} ${x+18} ${y+25}Z`,f)).join('')],
+ 'XIX':[A,V,()=>sun(150,165,48)+Q(12,300,276,60,T)+[55,100,200,245].map(x=>star(x,292,20)+C(x,292,7,T)).join('')+fig(150,370,R,1.1,star(0,-92,12,O))],
+ 'XX':[A,B,()=>P('M40 130q20-30 50-10q30-20 45 10M165 130q20-30 50-10q30-20 45 10',W)+wings(165,R)+fig(150,200,W,.85)+P('M158 150L205 260 225 248Z',Y)+[70,150,230].map(x=>fig(x,370,S,.75,P('M-14-40L-35-85M14-40L35-85'))+Q(x-30,385,60,35,N)).join('')],
+ 'XXI':[B,'#2c4a8c',()=>`<ellipse cx="150" cy="260" rx="85" ry="135" fill="${A}" stroke="${V}" stroke-width="20"/>`+fig(150,290,M,1.15)+P('M108 290Q150 250 192 330',R)+[[48,105],[252,105],[48,415],[252,415]].map(p=>C(...p,24,W)+star(...p,14)).join('')]
+};
 
-      for (let i = 0; i < 44; i++) {
-        const a = (i * Math.PI * 2) / 44;
-        x.beginPath();
-        x.moveTo(cx + Math.cos(a) * (wheelR + 2), cy + Math.sin(a) * (wheelR + 2));
-        x.lineTo(cx + Math.cos(a) * (outerR - 3), cy + Math.sin(a) * (outerR - 3));
-        x.strokeStyle = i % 2 === 0 ? '#241033' : 'rgba(36, 16, 51, 0.55)';
-        x.lineWidth = i % 2 === 0 ? 2 : 1;
-        x.stroke();
-      }
+function faceSVG(q, inv) {
+  const m = q.t.match(/^(\S+)\s+(.*)$/) || [0, '', q.t];
+  const num = m[1], name = m[2];
+  const [sky, ground, scene] = ART[num] || [M, T, () => star(150,260,90)];
+  const fs = name.length > 18 ? 15 : name.length > 12 ? 19 : 23;
+  const txt = (y, size, t) => `<text x="150" y="${y}" text-anchor="middle" font-size="${size}" font-weight="700" fill="${K}" stroke="none" font-family="'Cormorant Garamond',Georgia,serif">${esc(t)}</text>`;
+  return `<svg class="tc${inv ? ' flip' : ''}" viewBox="0 0 300 520" xmlns="http://www.w3.org/2000/svg" stroke="${K}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+${Q(0,0,300,520,'#f4ead2')}${Q(12,12,276,496,sky)}${Q(12,390,276,58,ground)}${scene()}
+${Q(12,12,276,52,'#f4ead2')}${Q(12,448,276,60,'#f4ead2')}${txt(48,30,num)}${txt(486,fs,name.toUpperCase())}
+<rect x="12" y="12" width="276" height="496" fill="none"/></svg>`;
+}
 
-      const n = rem.length;
-      document.getElementById('n').textContent = `${n} arcanos restantes · ${spent.length} gastados`;
+/* Mazo visible: las capas reflejan las cartas que quedan */
+function draw() {
+  const n = rem.length - (busy ? 1 : 0);
+  document.getElementById('n').textContent = `${rem.length} arcanos restantes · ${spent.length} gastados`;
+  const L = Math.min(n, 8);
+  deckEl.innerHTML = n <= 0 ? '<div class="empty">Baraja agotada</div>' : Array.from({ length: L }, (_, i) =>
+    `<div class="dk" style="transform:translate(${i * 2}px,${-i * 2}px);z-index:${L - i}">${i === 0 ? backSVG() : ''}</div>`).join('');
+}
 
-      if (!n) {
-        x.beginPath();
-        x.arc(cx, cy, wheelR, 0, Math.PI * 2);
-        x.fillStyle = '#241136';
-        x.fill();
-        x.fillStyle = '#f6de9c';
-        x.font = '600 22px "Cinzel Decorative", Georgia, serif';
-        x.textAlign = 'center';
-        x.fillText('Baraja Agotada', cx, cy + 7);
-        return;
-      }
-
-      const s = (Math.PI * 2) / n;
-      const palette = [
-        ['#4c1d6b', '#2b0f3f'],
-        ['#6d234a', '#3d1129'],
-        ['#263b6e', '#142142'],
-        ['#5c3b1b', '#331f0c'],
-        ['#2b544c', '#162e29']
-      ];
-
-      for (let k = 0; k < n; k++) {
-        const a = ang + k * s;
-        const [c1, c2] = palette[k % palette.length];
-        const segGrad = x.createRadialGradient(cx, cy, innerR, cx, cy, wheelR);
-        segGrad.addColorStop(0, c2);
-        segGrad.addColorStop(1, c1);
-
-        x.beginPath();
-        x.moveTo(cx, cy);
-        x.arc(cx, cy, wheelR, a, a + s);
-        x.closePath();
-        x.fillStyle = segGrad;
-        x.fill();
-        x.lineWidth = 2;
-        x.strokeStyle = 'rgba(235, 204, 126, 0.72)';
-        x.stroke();
-
-        x.save();
-        x.translate(cx, cy);
-        x.rotate(a + s / 2);
-        x.fillStyle = '#fff5dc';
-        x.font = `${n > 16 ? 12.5 : 15}px "Cormorant Garamond", Georgia, serif`;
-        x.textAlign = 'right';
-        x.textBaseline = 'middle';
-        x.fillText(it[rem[k]].t.slice(0, 24), wheelR - 14, 0);
-        x.restore();
-      }
-
-      const hubGrad = x.createRadialGradient(cx - 8, cy - 8, 4, cx, cy, innerR);
-      hubGrad.addColorStop(0, '#fff0be');
-      hubGrad.addColorStop(0.55, '#c99b42');
-      hubGrad.addColorStop(1, '#583b12');
-      x.beginPath();
-      x.arc(cx, cy, innerR, 0, Math.PI * 2);
-      x.fillStyle = hubGrad;
-      x.fill();
-      x.lineWidth = 3;
-      x.strokeStyle = '#1b0c29';
-      x.stroke();
-
-      x.fillStyle = '#1b0c29';
-      x.font = '700 18px "Cinzel Decorative", Georgia, serif';
-      x.textAlign = 'center';
-      x.textBaseline = 'middle';
-      x.fillText('✦', cx, cy + 1);
-
-      x.save();
-      x.shadowColor = 'rgba(0, 0, 0, 0.65)';
-      x.shadowBlur = 10;
-      x.beginPath();
-      x.moveTo(cx, 44);
-      x.lineTo(cx - 18, 4);
-      x.lineTo(cx + 18, 4);
-      x.closePath();
-      x.fillStyle = '#ffe59e';
-      x.fill();
-      x.lineWidth = 2;
-      x.strokeStyle = '#3b2408';
-      x.stroke();
-      x.restore();
-    }
-
-    function applyRow(row) {
+function applyRow(row) {
       if (!row || busy) return;
       hydrateState({
         deck: row.deck,
@@ -967,49 +914,67 @@ XXI El Mundo|Repite el efecto normal de una carta ya gastada|Repite el efecto in
       }
     }
 
-    function spin() {
-      if (busy || !rem.length) return;
-      busy = 1;
+    /* La carta superior sale del mazo y se da la vuelta */
+function flyCard(q, inv) {
+  return new Promise(resolve => {
+    const top = deckEl.querySelector('.dk');
+    if (!top) return resolve();
+    const tb = tableEl.getBoundingClientRect(), dr = top.getBoundingClientRect(), sr = slotEl.getBoundingClientRect();
+    const fl = document.createElement('div');
+    fl.className = 'fl';
+    fl.style.cssText = `left:${dr.left - tb.left}px;top:${dr.top - tb.top}px;width:${dr.width}px;height:${dr.height}px`;
+    fl.innerHTML = `<div class="ff">${backSVG()}</div><div class="fb">${faceSVG(q, inv)}</div>`;
+    tableEl.appendChild(fl);
+    slotEl.innerHTML = '<div class="ghost">…</div>';
+    const dx = sr.left - dr.left, dy = sr.top - dr.top;
+    const a = fl.animate([
+      { transform: 'translate(0,0) rotateY(0deg)' },
+      { transform: `translate(${dx * .1}px,-46px) rotateY(0deg) scale(1.08)`, offset: .3 },
+      { transform: `translate(${dx}px,${dy}px) rotateY(180deg)` }
+    ], { duration: 1500, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
+    a.onfinish = () => { fl.remove(); resolve(); };
+  });
+}
 
-      const n = rem.length;
-      const s = (Math.PI * 2) / n;
-      const k = Math.floor(Math.random() * n);
-      const a0 = ang;
-      const a1 = -Math.PI / 2 - (k + 0.2 + Math.random() * 0.6) * s - Math.PI * 2 * (6 + Math.random() * 3);
-      const t0 = performance.now();
+function shuffleAnim() {
+  document.getElementById('n').textContent += ' · ¡Baraja barajada de nuevo!';
+  deckEl.querySelectorAll('.dk').forEach((d, i) => {
+    const base = d.style.transform, side = i % 2 ? 1 : -1;
+    d.animate([{ transform: base }, { transform: `translate(${side * 45}px,${-i * 3}px) rotate(${side * 9}deg)` }, { transform: base }],
+      { duration: 420, delay: i * 40, iterations: 2, easing: 'ease-in-out' });
+  });
+}
 
-      function frame(t) {
-        const p = Math.min(1, (t - t0) / 4600);
-        ang = a0 + (a1 - a0) * (1 - Math.pow(1 - p, 3));
-        draw();
+async function spin() {
+  if (busy || !rem.length) return;
+  busy = 1;
+  const k = Math.floor(Math.random() * rem.length);
+  const q = it[rem[k]];
+  const inv = Boolean(q.i && Math.random() < 0.25);
+  const anim = flyCard(q, inv);
+  draw();
+  await anim;
 
-        if (p < 1) {
-          requestAnimationFrame(frame);
-          return;
-        }
+  const cardResult = { t: q.t, n: q.n, i: q.i, inv };
+  renderLastCard(cardResult, true);
 
-        const q = it[rem[k]];
-        const inv = Boolean(q.i && Math.random() < 0.25);
-        const cardResult = { t: q.t, n: q.n, i: q.i, inv };
-        renderLastCard(cardResult, true);
+  let reshuffled = false;
+  if (!spent.includes(q.t)) {
+    spent.push(q.t);
+    rem.splice(k, 1);
+    reshuffled = !rem.length;
+    if (reshuffled) rebuildRemaining();
+    renderUsed();
+    syncDraftFromState();
+  }
 
-        if (!spent.includes(q.t)) {
-          spent.push(q.t);
-          rem.splice(k, 1);
-          renderUsed();
-          syncDraftFromState();
-        }
+  busy = 0;
+  draw();
+  if (reshuffled) shuffleAnim();
+  saveToCloud(cardResult, true);
+}
 
-        ang = 0;
-        busy = 0;
-        draw();
-        saveToCloud(cardResult, true);
-      }
-
-      requestAnimationFrame(frame);
-    }
-
-    function updateDmAuthUI() {
+function updateDmAuthUI() {
       document.body.classList.toggle('dm-logged', isDmLogged);
       btnOpenDm.textContent = isDmLogged ? 'Sala DM' : 'Inicia DM';
     }
@@ -1131,6 +1096,7 @@ XXI El Mundo|Repite el efecto normal de una carta ya gastada|Repite el efecto in
     document.getElementById('btnSaveDm').addEventListener('click', saveDmChanges);
 
     document.getElementById('btnSpin').addEventListener('click', spin);
+    deckEl.addEventListener('click', spin);
     document.getElementById('btnReload').addEventListener('click', loadFromCloud);
     document.getElementById('btnExport').addEventListener('click', exportJson);
     document.getElementById('btnImport').addEventListener('click', () => document.getElementById('fileImport').click());
