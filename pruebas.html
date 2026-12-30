@@ -135,7 +135,7 @@
     }
 
     .table{position:relative;display:flex;gap:clamp(14px,6vw,70px);justify-content:center;perspective:1400px;padding:22px 0;width:100%}
-    .deck,.slot{position:relative;width:min(210px,39vw);aspect-ratio:300/520}
+    .deck,.slot{position:relative;width:min(230px,41vw,42vh);aspect-ratio:300/520}
     .deck{cursor:pointer}.deck:hover .dk:first-child{filter:brightness(1.15)}
     .dk{position:absolute;inset:0;border-radius:12px;background:#241033;border:2px solid #b8923f;box-shadow:0 3px 8px rgba(0,0,0,.6);overflow:hidden}
     .dk svg,.fl svg,.slot svg{width:100%;height:100%;display:block}
@@ -164,6 +164,8 @@
       color: #fff5dc;
       cursor: pointer;
       transition: transform 0.14s ease, box-shadow 0.2s ease, filter 0.2s ease;
+      min-height:44px;
+      touch-action:manipulation;
     }
 
     button:hover {
@@ -210,6 +212,7 @@
       padding: 18px 20px;
       box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(226, 190, 106, 0.18);
       animation: fadeReveal 0.35s ease;
+      overflow-wrap:anywhere;
     }
 
     .tarot-reading.inv {
@@ -255,6 +258,7 @@
       border-radius: 12px;
       font-size: 0.98rem;
       color: var(--muted);
+      overflow-wrap:anywhere;
     }
 
     #usedBox b, .history b { color: var(--gold); }
@@ -300,7 +304,7 @@
 
     .card-checklist {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr));
       gap: 10px;
     }
 
@@ -411,6 +415,7 @@
     .effects-modal-box {
       width: min(760px, 96vw);
       max-height: 85vh;
+      max-height: 85dvh;
       display: flex;
       flex-direction: column;
       background: linear-gradient(180deg, #24103a, #150924);
@@ -485,6 +490,42 @@
     }
 
     input[type=file] { display: none; }
+
+    @media (max-width:600px){
+      body{padding:10px}
+      .card-box{padding:12px 10px}
+      .topbar{flex-direction:column;text-align:center}
+      .topbar-actions{width:100%;justify-content:center}
+      .topbar-actions button{flex:1 1 140px}
+      .table{gap:14px;padding:20px 0 8px}
+      #btnSpin{width:100%}
+      .stage .controls{width:100%}
+      .dm-header .controls,.dm-toolbar{display:grid;grid-template-columns:1fr 1fr;width:100%}
+      .dm-header .controls .primary,.dm-tech-note{grid-column:1/-1}
+      .dm-tech-note{margin:0;text-align:center}
+      .effects-modal-header,.effects-modal-body{padding-left:12px;padding-right:12px}
+      .effects-rule-banner{margin:10px 12px 0}
+    }
+
+    /* Cartas clásicas: íntegras, sin texto superpuesto */
+    .tc {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #1a1020;
+      border: 2px solid rgba(226, 190, 106, 0.72);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.65);
+    }
+
+    .tc img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #f4ead2;
+    }
   </style>
 </head>
 <body>
@@ -500,7 +541,6 @@
     </div>
   </header>
 
-  <!-- Vista principal (Jugadores / Mesa) -->
   <main class="app">
     <section class="stage card-box">
       <div class="table" id="table">
@@ -531,7 +571,6 @@
     </section>
   </main>
 
-  <!-- Pantalla exclusiva del DM -->
   <section class="dm-screen card-box" id="dmScreen">
     <div class="dm-header">
       <div>
@@ -559,7 +598,6 @@
     <div class="card-checklist" id="cardChecklist"></div>
   </section>
 
-  <!-- Modal de Efecto de cartas (Jugador y DM) -->
   <div class="modal-backdrop" id="effectsModal" aria-hidden="true">
     <div class="effects-modal-box" role="dialog" aria-modal="true" aria-labelledby="effectsTitle">
       <div class="effects-modal-header">
@@ -567,13 +605,12 @@
         <button id="btnCloseEffects" class="sec">Cerrar</button>
       </div>
       <div class="effects-rule-banner">
-        <b>Regla de inversión:</b> 1 de cada 4 cartas (<b>25% de probabilidad</b>) sale en su versión <b>invertida</b>; el resto salen en su versión normal.
+        <b>Regla de inversión:</b> 1 de cada 4 cartas (<b>25% de probabilidad</b>) sale en su versión <b>invertida</b>; el resto salen en su versión normal. <b>XXI El Mundo</b> no puede salir como primera carta de la baraja.
       </div>
       <div class="effects-modal-body" id="effectsList"></div>
     </div>
   </div>
 
-  <!-- Modal de inicio de sesión DM -->
   <div class="modal-backdrop" id="dmModal" aria-hidden="true">
     <div class="modal-box">
       <h3>Acceso del DM</h3>
@@ -596,28 +633,28 @@
     const BACKUP_KEY = 'rf_flautista_backup_v1';
     const DM_PASSCODE = 'flautista-dm';
 
-    const D = `0 El Loco|TS Sab CD 18 (30 ft): cada turno 1d6; 1-2 atacan a un aliado, 3-4 bailan, 5-6 huyen|TS Sab CD 18 (30 ft): cada turno 1d6; 1-2 atacan a un aliado, 3-4 bailan, 5-6 huyen, y además desventaja en todas sus tiradas durante 1 ronda
-I El Mago|Lanza gratis un conjuro de nivel 3 o menor|Lanza gratis un conjuro de nivel 6 o menor, elegido al azar
-II La Sacerdotisa|Un jugador: TS Sab o dice la verdad y recibe 4d8 de daño psíquico|Un jugador: TS Sab o no puede lanzar conjuros durante 2 turnos
-III La Emperatriz|Hechiza a 1d4+2 NPCs, que luchan por él|Hechiza a 2d4+2 parroquianos y a un jugador (TS Sab) durante 1 turno
-IV El Emperador|TS Sab (30 ft) o caen derribados|TS Sab (30 ft): quedan derribados y asustados hasta el final de su siguiente turno
-V El Hierofante|Sus aliados: ventaja en ataques y 10 PG temporales|Sus aliados ganan +2 a la CA y los jugadores sufren -2 a TS durante 1 ronda
-VI Los Enamorados|Vincula a 2 criaturas: la mitad del daño de una lo sufre la otra|Vincula a 2 jugadores: lo que cura a uno se resta al otro
-VII El Carro|Doble velocidad y teletransporte de 60 ft|Teletransporte de 60 ft intercambiando de sitio con un jugador
-VIII La Fuerza|Un parroquiano se vuelve ogro aliado|Dos parroquianos se vuelven ogros; uno de ellos ataca a su vecino
-IX El Ermitaño|Oscuridad de 30 ft e invisibilidad hasta su siguiente turno|Oscuridad de 30 ft e invisibilidad hasta su siguiente turno; además, TS Con o quedan sordos (desventaja en concentración)
-X La Rueda de la Fortuna|1d6: par jugadores con desventaja en TS, impar con ventaja (1 ronda)|1d6: par jugadores con desventaja en TS, impar con ventaja, pero el efecto dura 3 rondas
-XI La Justicia|Devuelve a un jugador el mayor daño que le hizo esta ronda|Devuelve a un jugador el doble del mayor daño que le hizo esta ronda
-XII El Colgado|Un jugador cambia su gravedad hacia arriba (TS Fue o Des), recibiendo el daño de caída correspondiente y pudiendo quedar derribado|Dos jugadores cambian su gravedad hacia arriba (TS Fue o Des), recibiendo el daño de caída correspondiente y pudiendo quedar derribados
-XIII La Muerte|8d8 de daño necrótico a un objetivo (TS Con mitad)|8d8 de daño necrótico a cada enemigo; además, cada parroquiano muerto se levanta con 1 PG
-XIV La Templanza|2 aliados recuperan 4d8+10 PG y pierden condiciones|Todos los aliados recuperan 4d8+10 PG y pierden condiciones
-XV El Diablo|Invoca un diablo con púas (CR 5) durante 1 minuto|Invoca un diablo de hueso (CR 9) durante 1 minuto
-XVI La Torre|Derrumbe de 20 ft: 6d6 contundente + 6d6 fuego (TS Des mitad)|Derrumbe de 30 ft: 8d6 contundente + 8d6 fuego (TS Des mitad)
-XVII La Estrella|Un jugador: +1d10 al ataque, pero recibe 2d10 de daño psíquico si impacta|Falsa esperanza: un jugador tiene ventaja al ataque, pero falla automáticamente
-XVIII La Luna|TS Sab o quedan asustados viendo sus pesadillas|TS Sab o quedan asustados viendo sus pesadillas; además, 4d6 de daño psíquico y pierden concentración automáticamente
-XIX El Sol|TS Con o cegados 1 ronda; revela criaturas invisibles|TS Con o cegados 1 minuto y reciben 4d8 de daño radiante; revela criaturas invisibles
-XX El Juicio|Parroquianos caídos se levantan con 10 PG bajo su control|Parroquianos caídos se levantan con 25 PG bajo su control y atacan con ventaja
-XXI El Mundo|Repite el efecto normal de una carta ya gastada|Repite el efecto invertido de una carta ya gastada`;
+    const D = `0 El Loco|Tirada de Salvación Sabiduría CD 18, círculo con radio 5 pies, a 30 pies o menos, si la fallan: se tira 1d6; 1-2 atacan a un aliado, 3-4 bailan, 5-6 huyen|Tirada de Salvación Sabiduría CD 18 (aunque no quieran tirar), círculo con radio 5 pies, a 30 pies o menos, si la fallan: se tira 1d6; 1-2 pierden la mitad de su velocidad, 3-4 duplican su velocidad, 5 se quedan dormidos y 6 ganan un turno extra después de este
+I El Mago|Lanza gratis un conjuro de nivel 3 o menor|Lanza gratis un conjuro de nivel 6 o menor, elegido al azar (se tiran dados para elegir cual)
+II La Sacerdotisa|Un jugador: Tirada de Salvación Sabiduría CD 18, o dice la verdad en una pregunta a tu elección y recibe 4d8 de daño psíquico|Un jugador: Tirada de Salvación Sabiduría CD 18 o se queda mudo y no puede lanzar conjuros verbales durante 2 turnos
+III La Emperatriz|Tirada de Salvación Sabiduría CD 18 a 1d4+2 criaturas, que obedecerán tus órdenes por 10 turnos. No puedes estar en combate y su Challenge no puede ser mayor a 3|Tirada de Salvación Sabiduría CD 18 a 1d4+2 criaturas. Hechiza a esas criaturas, que harán lo que tú ordenes por 2 turnos, sin restricciones
+IV El Emperador|(30 pies) radio de 5 pies, todas las criaturas Tirada de Salvación Constitución CD 18 o caen aturdidos 1 turno|(30 pies) radio de 5 pies, todas las criaturas Tirada de Salvación Constitución CD 18 y estarán obligados a tirarte lo que lleven en las manos, será tirada de ataque
+V El Hierofante|Sus enemigos alrededor de 90 pies ganan: desventaja en ataques hasta el principio de su siguiente turno pero 10 PG temporales|Sus aliados alrededor de 90 pies ganan +2 a la CA pero pierden 10 puntos de vida máximos durante 3 rondas
+VI Los Enamorados|TS Carisma CD 19, se puede fallar a posta: vincula a 2 criaturas: la mitad del daño de una lo sufre la otra|TS Carisma CD 19, se puede fallar a posta: vincula a 2 criaturas: lo que cura a uno se resta al otro
+VII El Carro|Duplica tu velocidad y te permite arrollar a alguien, TS Fuerza contra la tuya y puede quedar derribado, gasta la mitad de tu movimiento|Te teletransportas a 60 pies intercambiando de sitio con una criatura de tu elección; si no se deja, debe hacer una TS de Sabiduría CD 18
+VIII La Fuerza|Una criatura a tu elección se vuelve ogro aliado; si no se deja debe superar una TS de Sabiduría CD 18 para no transformarse y en cada uno de sus turnos para dejar de estar transformado|TS de Sabiduría CD 18: una criatura a tu elección pierde toda su fuerza y constitución, se mueve la mitad de lento, tiene la mitad de tirada de ataque y si posee un arma pesada debe soltarla, dura un turno
+IX El Ermitaño|Oscuridad de 30 pies e invisibilidad hasta su siguiente turno|Luz de sol a 30 pies de ti hasta su siguiente turno; además, TS Con CD 18 a todas las criaturas a 30 pies para no quedar cegadas
+X La Rueda de la Fortuna|Las criaturas en un radio de 5 pies con 30 pies de rango se tiran 1d6: si sale par las criaturas tienen desventaja en TS, si sale impar tienen ventaja (1 ronda)|TS SAB 20: una criatura a 30 pies de rango tendrá efecto de mala suerte, su siguiente tirada de d20 es una pifia automática, solo tira nivel de pifia
+XI La Justicia|Cura a una criatura el mayor daño que le hicieron esta ronda (con 1 ataque)|Vuelve a hacerle a una criatura el mayor daño que le hicieron esta ronda (con 1 ataque)
+XII El Colgado|Un jugador cambia su gravedad hacia arriba (TS Fue CD 20), recibiendo el daño de caída correspondiente y pudiendo quedar derribado|Un jugador se queda clavado en el suelo (TS Fue CD 20), quedando totalmente inmóvil incluso ante efectos mágicos como paso brumoso, por 1 turno; pierde todo el bonus de CA que le dé su destreza
+XIII La Muerte|8d8 de daño necrótico a un objetivo (TS Const mitad)|Elige entre curar 8d8 a un objetivo o revivirlo con 1 punto de golpe
+XIV La Templanza|2 aliados recuperan 4d8+10 PG y pierden condiciones adversas|2 enemigos reciben 4d8+10 de daño necrótico y ganan la condición de no poder curarse hasta el final de su siguiente turno (TS Const mitad daño y niega)
+XV El Diablo|Invoca un diablo con púas (CR 5) durante 1 minuto|Invoca un deva (CR 10) durante 5 turnos
+XVI La Torre|Derrumbe en un círculo de 20 pies de diámetro: 6d6 contundente + 6d6 fuego (TS Des mitad)|El suelo se levanta en un círculo de 30 pies de diámetro: 6d6 punzante + 6d6 de daño de fuerza (TS Des mitad)
+XVII La Estrella|Una criatura: +1d10 al ataque, pero recibe 2d10 de daño psíquico si impacta 1 turno|Una criatura tiene ventaja al ataque, pero pifia automáticamente su siguiente ataque
+XVIII La Luna|TS Sab CD 18 o quedan asustados viendo sus pesadillas|TS Sab CD 18 o quedan anonadados viendo sus mejores sueños; 4d6 de daño psíquico y pierden concentración automáticamente
+XIX El Sol|TS Con CD 20 o cegados 1 ronda; revela criaturas invisibles|Eclipse: TS Con CD 18 o cegados 5 rondas y reciben 4d8 de daño radiante
+XX El Juicio|Juzga a las personas en un cono de 60 pies: los de alineamiento bueno se curan 4d8, si son de alineación neutral reciben 4d8 de daño radiante y los malvados reciben 8d8 de daño radiante y quedan aturdidos 1 turno|Condena a las personas en un cono de 60 pies: los de alineamiento malvado se curan 4d8, si son de alineación neutral reciben 4d8 de daño necrótico y los buenos reciben 8d8 de daño necrótico y quedan aturdidos 1 turno
+XXI El Mundo|Repite el efecto normal de una carta ya gastada (esta carta no puede salir la primera)|Repite el efecto invertido de una carta ya gastada (esta carta no puede salir la primera)`;
 
     const deckEl = document.getElementById('deck');
     const slotEl = document.getElementById('slot');
@@ -783,71 +820,32 @@ XXI El Mundo|Repite el efecto normal de una carta ya gastada|Repite el efecto in
 
     const esc = s => String(s).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
 
-/* Dorso y cartas en SVG, sin imágenes */
-function backSVG() {
-  const rays = Array.from({length:24}, (_, i) => `<path transform="rotate(${i*15} 150 260)" d="M150 225V142"/>`).join('');
-  return `<svg viewBox="0 0 300 520" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="#e2be6a" stroke-width="2"><rect width="300" height="520" fill="#241033" stroke="none"/><rect x="12" y="12" width="276" height="496" rx="8"/><rect x="24" y="24" width="252" height="472" stroke-dasharray="4 4"/>${rays}<circle cx="150" cy="260" r="118"/><circle cx="150" cy="260" r="86" fill="#3a1757"/><circle cx="150" cy="260" r="34" fill="#241033"/><path d="M150 232l8 20 20 8-20 8-8 20-8-20-20-8 20-8zM150 40l9 14-9 14-9-14zM150 452l9 14-9 14-9-14z" fill="#e2be6a"/></svg>`;
-}
-const K='#1a1020',R='#c0392b',B='#2e5e9e',Y='#f2c230',V='#4e8a52',W='#fdf6e3',S='#f0c8a0',N='#8a8f99',M='#7a4a9a',T='#8a5a2b',A='#9fd0e8',O='#e98b3a';
-const P = (d, f='none') => `<path d="${d}" fill="${f}"/>`;
-const C = (x, y, r, f='none') => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`;
-const Q = (x, y, w, h, f) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}"/>`;
-const fig = (x, y, c, z=1, extra='') => `<g transform="translate(${x} ${y}) scale(${z})">${P('M-14-52H14L36 60H-36Z',c)}${P('M-14-46L-38 0M14-46L38 0')}${C(0,-70,18,S)}${P('M-7-73h2M5-73h2M-6-62q6 4 12 0')}${extra}</g>`;
-const crown = (x, y) => P(`M${x-20} ${y}v-24l10 11 10-17 10 17 10-11v24z`, Y);
-const star = (x, y, r, f=Y) => P('M'+Array.from({length:16},(_,i)=>{const a=i*Math.PI/8,d=i%2?r*.45:r;return `${(x+d*Math.sin(a)).toFixed(1)} ${(y-d*Math.cos(a)).toFixed(1)}`}).join('L')+'Z', f);
-const sun = (x, y, r) => star(x,y,r*1.6,O)+C(x,y,r,Y)+P(`M${x-r/2} ${y-4}h6M${x+r/2-6} ${y-4}h6M${x-r/3} ${y+r/3}q${r/3} ${r/4} ${r/1.5} 0`);
-const pillar = (x, f) => Q(x,110,34,280,f)+Q(x-7,96,48,18,Y);
-const wings = (y, f) => P(`M140 ${y}Q80 ${y-90} 40 ${y-40}L70 ${y-25} 48 ${y} 90 ${y+5} 75 ${y+35}Z`,f)+P(`M160 ${y}Q220 ${y-90} 260 ${y-40}L230 ${y-25} 252 ${y} 210 ${y+5} 225 ${y+35}Z`,f);
-const water = P('M12 390q35-14 70 0t70 0t70 0t66 0V448H12Z',B);
+    function backSVG() {
+      const rays = Array.from({length:24}, (_, i) => `<path transform="rotate(${i*15} 150 260)" d="M150 225V142"/>`).join('');
+      return `<svg viewBox="0 0 300 520" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="#e2be6a" stroke-width="2"><rect width="300" height="520" fill="#241033" stroke="none"/><rect x="12" y="12" width="276" height="496" rx="8"/><rect x="24" y="24" width="252" height="472" stroke-dasharray="4 4"/>${rays}<circle cx="150" cy="260" r="118"/><circle cx="150" cy="260" r="86" fill="#3a1757"/><circle cx="150" cy="260" r="34" fill="#241033"/><path d="M150 232l8 20 20 8-20 8-8 20-8-20-20-8 20-8zM150 40l9 14-9 14-9-14zM150 452l9 14-9 14-9-14z" fill="#e2be6a"/></svg>`;
+    }
 
-// numeral -> [cielo, suelo, escena]
-const ART = {
- '0':[Y,V,()=>sun(230,120,24)+P('M12 390H190L215 448H12Z',T)+P('M80 260L215 190',T)+C(222,185,20,R)+fig(135,330,V,1.15,crown(0,-86))+C(215,370,16,W)+C(232,352,11,W)+P('M205 383v18M224 383v14')],
- 'I':[Y,V,()=>P('M150 112c-20-24-48-24-48 0s28 24 48 0c20-24 48-24 48 0s-28 24-48 0')+fig(150,280,R)+P('M188 280L212 170',W)+Q(60,320,180,18,T)+Q(70,338,12,70,T)+Q(218,338,12,70,T)+P('M80 290h30q0 24-15 24t-15-24M95 314v6',Y)+C(150,305,14,Y)+P('M188 316l42-22M196 300l10 18',N)],
- 'II':[B,N,()=>pillar(36,'#333')+pillar(230,W)+fig(150,320,A,1.3,crown(0,-86))+Q(132,300,36,48,W)+P('M140 312h20M140 324h20M140 336h20')+P('M105 395q45 45 90 0q-45 20-90 0Z',Y)],
- 'III':[Y,V,()=>Q(95,180,110,190,R)+fig(150,320,W,1.3,crown(0,-86))+C(225,330,22,R)+P('M225 318a8 8 0 1 0 .1 0M225 334v14M218 341h14',W)+[40,62,84,216,238,260].map(x=>P(`M${x} 440V390M${x} 395l-8-14M${x} 395l8-14`,Y)).join('')],
- 'IV':[O,T,()=>Q(80,150,140,240,N)+C(80,150,18,N)+C(220,150,18,N)+fig(150,320,R,1.35,P('M-13-62Q0-20 13-62Q0-50-13-62',W)+crown(0,-86))+P('M198 320V200',Y)+C(198,190,13,Y)],
- 'V':[N,R,()=>pillar(36,'#ddd')+pillar(230,'#ddd')+fig(150,300,R,1.3,crown(0,-86)+crown(0,-104))+P('M205 370V170M190 190h30M194 210h22',Y)+fig(90,400,W,.6)+fig(210,400,B,.6)],
- 'VI':[A,V,()=>sun(150,110,22)+wings(205,R)+fig(150,240,M,.8)+fig(85,370,S,1)+fig(215,370,B,1)+P('M150 340c-30-30-12-50 0-30c12-20 30 0 0 30Z',R)],
- 'VII':[B,N,()=>Q(70,130,160,28,B)+[95,130,170,205].map(x=>star(x,144,9)).join('')+P('M80 158v150M220 158v150')+fig(150,260,Y,1,crown(0,-86))+Q(75,285,150,85,T)+C(85,375,28,Y)+C(215,375,28,Y)+fig(125,415,W,.55)+fig(175,415,'#333',.55)],
- 'VIII':[Y,V,()=>P('M150 120c-20-24-48-24-48 0s28 24 48 0c20-24 48-24 48 0s-28 24-48 0')+fig(105,330,W,1.25)+star(200,330,62,T)+C(200,330,36,O)+C(188,320,4,K)+C(212,320,4,K)+P('M192 340h16l-8 9ZM182 352q18 14 36 0')+Q(175,372,70,30,O)],
- 'IX':['#3d4a6b',W,()=>P('M12 390L90 300 140 390 200 330 288 390V448H12Z',W)+fig(140,300,N,1.4,P('M-24-55Q0-115 24-55Q0-100-24-55',N))+P('M90 390V180',T)+Q(178,238,40,50,O)+star(198,263,17)],
- 'X':[A,N,()=>C(150,265,105,O)+C(150,265,75,W)+C(150,265,20,Y)+[0,45,90,135].map(a=>`<path transform="rotate(${a} 150 265)" d="M45 265H255"/>`).join('')+fig(150,150,B,.55,crown(0,-86))+[[48,110],[252,110],[48,420],[252,420]].map(p=>star(...p,16,W)).join('')],
- 'XI':[M,N,()=>pillar(36,N)+pillar(230,N)+fig(150,320,R,1.3,crown(0,-86))+P('M198 320V165M188 280h20',W)+P('M70 230h60M100 230v40',Y)+P('M55 280l15-50 15 50q-15 18-30 0ZM115 280l15-50 15 50q-15 18-30 0Z',Y)],
- 'XII':[A,V,()=>Q(55,110,20,300,T)+Q(225,110,20,300,T)+Q(45,105,210,24,T)+P('M150 129v45')+C(150,332,34,Y)+`<g transform="rotate(180 150 250)">${fig(150,250,R,1.2)}</g>`],
- 'XIII':[O,'#333',()=>sun(230,370,22)+fig(135,330,'#222',1.35)+C(135,235,26,W)+C(126,230,6,K)+C(144,230,6,K)+P('M124 250h22M130 246v9M138 246v9')+P('M200 420L215 140',T)+P('M215 140Q130 100 75 190Q140 140 214 162Z',N)],
- 'XIV':[A,V,()=>water+sun(150,105,17)+wings(230,R)+fig(150,320,W,1.3)+P('M95 265h32l-8 25h-16ZM175 320h32l-8 25h-16Z',Y)+P('M122 272Q175 270 190 318',B)],
- 'XV':['#3a2030',T,()=>wings(210,'#555')+P('M122 165Q80 150 90 105Q105 140 138 145ZM178 165Q220 150 210 105Q195 140 162 145Z',W)+fig(150,270,R,1.3)+star(150,155,16)+Q(110,330,80,40,N)+fig(70,390,S,.65)+fig(230,390,S,.65)+P('M135 360Q100 400 75 355M165 360Q200 400 225 355',Y)],
- 'XVI':['#2b3050','#444',()=>Q(105,170,90,240,N)+P('M105 170v-24h20v14h15v-14h20v14h15v-14h20v24Z',N)+Q(135,230,30,40,O)+Q(135,320,30,40,O)+P('M270 75L205 130H235L170 185 195 140H170L225 75Z',Y)+`<g transform="rotate(-35 90 130)">${crown(90,130)}</g>`+`<g transform="rotate(140 60 290)">${fig(60,290,R,.65)}</g>`+P('M105 215q-35-20-10-55q0 25 25 25M195 260q40-10 30-55q-5 25-30 25',O)],
- 'XVII':['#2c4a8c',V,()=>water+star(150,155,55)+[[60,120],[240,120],[45,200],[255,200],[75,260],[225,260],[150,250]].map(p=>star(...p,14,W)).join('')+fig(125,355,S,1)+P('M160 350l30-8 6 28-28 8Z',O)+P('M194 368Q225 385 215 425',A)],
- 'XVIII':['#4b3a7a',V,()=>water+C(150,160,52,Y)+P('M168 115Q120 130 130 160L118 172 135 178Q135 205 170 205Q140 160 168 115Z',O)+Q(30,240,38,120,N)+Q(232,240,38,120,N)+[[95,365,W],[205,365,T]].map(([x,y,f])=>P(`M${x-18} ${y+25}L${x-10} ${y-20} ${x-8} ${y-48} ${x+4} ${y-28} ${x+16} ${y-40} ${x+18} ${y+25}Z`,f)).join('')],
- 'XIX':[A,V,()=>sun(150,165,48)+Q(12,300,276,60,T)+[55,100,200,245].map(x=>star(x,292,20)+C(x,292,7,T)).join('')+fig(150,370,R,1.1,star(0,-92,12,O))],
- 'XX':[A,B,()=>P('M40 130q20-30 50-10q30-20 45 10M165 130q20-30 50-10q30-20 45 10',W)+wings(165,R)+fig(150,200,W,.85)+P('M158 150L205 260 225 248Z',Y)+[70,150,230].map(x=>fig(x,370,S,.75,P('M-14-40L-35-85M14-40L35-85'))+Q(x-30,385,60,35,N)).join('')],
- 'XXI':[B,'#2c4a8c',()=>`<ellipse cx="150" cy="260" rx="85" ry="135" fill="${A}" stroke="${V}" stroke-width="20"/>`+fig(150,290,M,1.15)+P('M108 290Q150 250 192 330',R)+[[48,105],[252,105],[48,415],[252,415]].map(p=>C(...p,24,W)+star(...p,14)).join('')]
-};
+    const ROMAN = '0 I II III IV V VI VII VIII IX X XI XII XIII XIV XV XVI XVII XVIII XIX XX XXI'.split(' ');
+    const FILES = 'Fool Magician High_Priestess Empress Emperor Hierophant Lovers Chariot Strength Hermit Wheel_of_Fortune Justice Hanged_Man Death Temperance Devil Tower Star Moon Sun Judgement World'.split(' ');
 
-function faceSVG(q, inv) {
-  const m = q.t.match(/^(\S+)\s+(.*)$/) || [0, '', q.t];
-  const num = m[1], name = m[2];
-  const [sky, ground, scene] = ART[num] || [M, T, () => star(150,260,90)];
-  const fs = name.length > 18 ? 15 : name.length > 12 ? 19 : 23;
-  const txt = (y, size, t) => `<text x="150" y="${y}" text-anchor="middle" font-size="${size}" font-weight="700" fill="${K}" stroke="none" font-family="'Cormorant Garamond',Georgia,serif">${esc(t)}</text>`;
-  return `<svg class="tc${inv ? ' flip' : ''}" viewBox="0 0 300 520" xmlns="http://www.w3.org/2000/svg" stroke="${K}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
-${Q(0,0,300,520,'#f4ead2')}${Q(12,12,276,496,sky)}${Q(12,390,276,58,ground)}${scene()}
-${Q(12,12,276,52,'#f4ead2')}${Q(12,448,276,60,'#f4ead2')}${txt(48,30,num)}${txt(486,fs,name.toUpperCase())}
-<rect x="12" y="12" width="276" height="496" fill="none"/></svg>`;
-}
+    function faceSVG(q, inv) {
+      const [num] = q.t.split(' ');
+      const n = ROMAN.indexOf(num);
+      const img = n < 0
+        ? ''
+        : `<img src="https://commons.wikimedia.org/wiki/Special:FilePath/RWS_Tarot_${String(n).padStart(2, '0')}_${FILES[n]}.jpg?width=600" alt="${esc(q.t)}" onerror="this.remove()">`;
+      return `<div class="tc${inv ? ' flip' : ''}">${img}</div>`;
+    }
 
-/* Mazo visible: las capas reflejan las cartas que quedan */
-function draw() {
-  const n = rem.length - (busy ? 1 : 0);
-  document.getElementById('n').textContent = `${rem.length} arcanos restantes · ${spent.length} gastados`;
-  const L = Math.min(n, 8);
-  deckEl.innerHTML = n <= 0 ? '<div class="empty">Baraja agotada</div>' : Array.from({ length: L }, (_, i) =>
-    `<div class="dk" style="transform:translate(${i * 2}px,${-i * 2}px);z-index:${L - i}">${i === 0 ? backSVG() : ''}</div>`).join('');
-}
+    function draw() {
+      const n = rem.length - (busy ? 1 : 0);
+      document.getElementById('n').textContent = `${rem.length} arcanos restantes · ${spent.length} gastados`;
+      const L = Math.min(n, 8);
+      deckEl.innerHTML = n <= 0 ? '<div class="empty">Baraja agotada</div>' : Array.from({ length: L }, (_, i) =>
+        `<div class="dk" style="transform:translate(${i * 2}px,${-i * 2}px);z-index:${L - i}">${i === 0 ? backSVG() : ''}</div>`).join('');
+    }
 
-function applyRow(row) {
+    function applyRow(row) {
       if (!row || busy) return;
       hydrateState({
         deck: row.deck,
@@ -914,67 +912,79 @@ function applyRow(row) {
       }
     }
 
-    /* La carta superior sale del mazo y se da la vuelta */
-function flyCard(q, inv) {
-  return new Promise(resolve => {
-    const top = deckEl.querySelector('.dk');
-    if (!top) return resolve();
-    const tb = tableEl.getBoundingClientRect(), dr = top.getBoundingClientRect(), sr = slotEl.getBoundingClientRect();
-    const fl = document.createElement('div');
-    fl.className = 'fl';
-    fl.style.cssText = `left:${dr.left - tb.left}px;top:${dr.top - tb.top}px;width:${dr.width}px;height:${dr.height}px`;
-    fl.innerHTML = `<div class="ff">${backSVG()}</div><div class="fb">${faceSVG(q, inv)}</div>`;
-    tableEl.appendChild(fl);
-    slotEl.innerHTML = '<div class="ghost">…</div>';
-    const dx = sr.left - dr.left, dy = sr.top - dr.top;
-    const a = fl.animate([
-      { transform: 'translate(0,0) rotateY(0deg)' },
-      { transform: `translate(${dx * .1}px,-46px) rotateY(0deg) scale(1.08)`, offset: .3 },
-      { transform: `translate(${dx}px,${dy}px) rotateY(180deg)` }
-    ], { duration: 1500, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
-    a.onfinish = () => { fl.remove(); resolve(); };
-  });
-}
+    function flyCard(q, inv) {
+      return new Promise(resolve => {
+        const top = deckEl.querySelector('.dk');
+        if (!top) return resolve();
+        const tb = tableEl.getBoundingClientRect(), dr = top.getBoundingClientRect(), sr = slotEl.getBoundingClientRect();
+        const fl = document.createElement('div');
+        fl.className = 'fl';
+        fl.style.cssText = `left:${dr.left - tb.left}px;top:${dr.top - tb.top}px;width:${dr.width}px;height:${dr.height}px`;
+        fl.innerHTML = `<div class="ff">${backSVG()}</div><div class="fb">${faceSVG(q, inv)}</div>`;
+        tableEl.appendChild(fl);
+        slotEl.innerHTML = '<div class="ghost">…</div>';
+        const dx = sr.left - dr.left, dy = sr.top - dr.top;
+        const fly = () => {
+          const a = fl.animate([
+            { transform: 'translate(0,0) rotateY(0deg)' },
+            { transform: `translate(${dx * .1}px,-46px) rotateY(0deg) scale(1.08)`, offset: .3 },
+            { transform: `translate(${dx}px,${dy}px) rotateY(180deg)` }
+          ], { duration: 1500, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
+          a.onfinish = () => { fl.remove(); resolve(); };
+        };
+        const pic = fl.querySelector('.fb img');
+        Promise.race([pic ? pic.decode().catch(() => {}) : null, new Promise(ok => setTimeout(ok, 2500))]).then(fly);
+      });
+    }
 
-function shuffleAnim() {
-  document.getElementById('n').textContent += ' · ¡Baraja barajada de nuevo!';
-  deckEl.querySelectorAll('.dk').forEach((d, i) => {
-    const base = d.style.transform, side = i % 2 ? 1 : -1;
-    d.animate([{ transform: base }, { transform: `translate(${side * 45}px,${-i * 3}px) rotate(${side * 9}deg)` }, { transform: base }],
-      { duration: 420, delay: i * 40, iterations: 2, easing: 'ease-in-out' });
-  });
-}
+    function shuffleAnim() {
+      document.getElementById('n').textContent += ' · ¡Baraja barajada de nuevo!';
+      deckEl.querySelectorAll('.dk').forEach((d, i) => {
+        const base = d.style.transform, side = i % 2 ? 1 : -1;
+        d.animate([{ transform: base }, { transform: `translate(${side * 45}px,${-i * 3}px) rotate(${side * 9}deg)` }, { transform: base }],
+          { duration: 420, delay: i * 40, iterations: 2, easing: 'ease-in-out' });
+      });
+    }
 
-async function spin() {
-  if (busy || !rem.length) return;
-  busy = 1;
-  const k = Math.floor(Math.random() * rem.length);
-  const q = it[rem[k]];
-  const inv = Boolean(q.i && Math.random() < 0.25);
-  const anim = flyCard(q, inv);
-  draw();
-  await anim;
+    async function spin() {
+      if (busy || !rem.length) return;
+      busy = 1;
 
-  const cardResult = { t: q.t, n: q.n, i: q.i, inv };
-  renderLastCard(cardResult, true);
+      const isFirstDraw = spent.length === 0 && sessionHistory.length === 0;
+      let pool = rem;
+      if (isFirstDraw && rem.length > 1) {
+        const filtered = rem.filter(idx => !it[idx].t.startsWith('XXI '));
+        if (filtered.length) pool = filtered;
+      }
 
-  let reshuffled = false;
-  if (!spent.includes(q.t)) {
-    spent.push(q.t);
-    rem.splice(k, 1);
-    reshuffled = !rem.length;
-    if (reshuffled) rebuildRemaining();
-    renderUsed();
-    syncDraftFromState();
-  }
+      const pickIdx = pool[Math.floor(Math.random() * pool.length)];
+      const k = rem.indexOf(pickIdx);
+      const q = it[pickIdx];
+      const inv = Boolean(q.i && Math.random() < 0.25);
+      const anim = flyCard(q, inv);
+      draw();
+      await anim;
 
-  busy = 0;
-  draw();
-  if (reshuffled) shuffleAnim();
-  saveToCloud(cardResult, true);
-}
+      const cardResult = { t: q.t, n: q.n, i: q.i, inv };
+      renderLastCard(cardResult, true);
 
-function updateDmAuthUI() {
+      let reshuffled = false;
+      if (!spent.includes(q.t)) {
+        spent.push(q.t);
+        rem.splice(k, 1);
+        reshuffled = !rem.length;
+        if (reshuffled) rebuildRemaining();
+        renderUsed();
+        syncDraftFromState();
+      }
+
+      busy = 0;
+      draw();
+      if (reshuffled) shuffleAnim();
+      saveToCloud(cardResult, true);
+    }
+
+    function updateDmAuthUI() {
       document.body.classList.toggle('dm-logged', isDmLogged);
       btnOpenDm.textContent = isDmLogged ? 'Sala DM' : 'Inicia DM';
     }
