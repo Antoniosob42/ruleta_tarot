@@ -1,31 +1,527 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Ruleta del Flautista</title>
-<style>body{margin:0;font:15px Georgia,serif;background:#1b1026;color:#eee;display:flex;gap:16px;padding:16px;flex-wrap:wrap}
-textarea{width:420px;height:560px;background:#2a1a3a;color:#eee;border:1px solid #6a4a8a;font:13px monospace}
-button{padding:10px 16px;font-size:15px;background:#7b3fa0;color:#fff;border:0;border-radius:6px;cursor:pointer;margin:4px 4px 4px 0}
-button.sec{background:#472863}
-#r{margin-top:10px;padding:12px;background:#2a1a3a;border-left:5px solid #b06ad8;min-height:70px;max-width:560px}
-#usedBox{margin-top:10px;padding:10px;background:#221330;border:1px solid #53366e;border-radius:6px;max-width:560px;font-size:13px}
-h3{margin:0 0 6px}.inv{border-color:#d84a4a}
-.status{font-size:12px;color:#d6b8f2;margin:6px 0;max-width:560px}</style></head><body>
-<div>
-  <p>Una carta por línea: <b>Título | efecto normal | efecto invertido</b></p>
-  <textarea id="d"></textarea><br>
-  <button onclick="applyDeck(true)">Aplicar (reinicia gastadas)</button>
-  <button class="sec" onclick="applyDeck(false)">Aplicar (mantiene gastadas)</button>
-</div>
-<div>
-  <canvas id="c" width="560" height="560"></canvas><br>
-  <button onclick="spin()">Girar</button>
-  <button class="sec" onclick="resetDeck()">Restaurar mazo</button>
-  <button class="sec" onclick="linkEstadoJson()">Vincular Estado.json</button>
-  <button class="sec" onclick="reloadFromDisk()">Recargar Estado.json</button>
-  <label><input type="checkbox" id="sp" checked> Gastar carta</label> <span id="n"></span>
-  <div class="status" id="st">Modo: comprobando Estado.json...</div>
-  <div id="r">Gira la ruleta.</div>
-  <div id="usedBox"><b>Cartas gastadas:</b> <span id="usedList">ninguna</span></div>
-</div>
-<script>
-const D=`0 El Loco|TS Sab CD 18 (30 ft): cada turno 1d6; 1-2 atacan a un aliado, 3-4 bailan, 5-6 huyen|TS Sab CD 18 (30 ft): cada turno 1d6; 1-2 atacan a un aliado, 3-4 bailan, 5-6 huyen, y además desventaja en todas sus tiradas durante 1 ronda
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Arcana del Flautista — Ruleta de Tarot</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+
+    :root {
+      --bg-deep: #110919;
+      --panel: rgba(29, 14, 45, 0.88);
+      --gold: #e2be6a;
+      --crimson: #d94e67;
+      --emerald: #49b68a;
+      --text: #f5ecff;
+      --muted: #c6b2de;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 18px;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 20% 15%, rgba(168, 85, 247, 0.18), transparent 42%),
+        radial-gradient(circle at 82% 20%, rgba(226, 190, 106, 0.12), transparent 45%),
+        radial-gradient(circle at 50% 100%, rgba(88, 28, 135, 0.35), transparent 60%),
+        linear-gradient(165deg, #0d0714 0%, var(--bg-deep) 48%, #180b26 100%);
+      padding: 20px;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        radial-gradient(1.5px 1.5px at 12% 24%, rgba(255, 236, 179, 0.55), transparent),
+        radial-gradient(1px 1px at 34% 72%, rgba(255, 255, 255, 0.35), transparent),
+        radial-gradient(2px 2px at 68% 18%, rgba(226, 190, 106, 0.5), transparent),
+        radial-gradient(1.5px 1.5px at 86% 64%, rgba(255, 255, 255, 0.4), transparent),
+        radial-gradient(1px 1px at 52% 88%, rgba(226, 190, 106, 0.35), transparent);
+      opacity: 0.7;
+    }
+
+    .topbar {
+      max-width: 1120px;
+      margin: 0 auto 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      border-bottom: 1px solid rgba(226, 190, 106, 0.35);
+      padding-bottom: 14px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .topbar-title { text-align: left; }
+
+    .topbar h1 {
+      margin: 0;
+      font-family: 'Cinzel Decorative', Georgia, serif;
+      font-size: clamp(1.35rem, 3vw, 2.3rem);
+      letter-spacing: 0.08em;
+      color: var(--gold);
+      text-shadow: 0 0 22px rgba(226, 190, 106, 0.28);
+    }
+
+    .topbar p {
+      margin: 4px 0 0;
+      font-style: italic;
+      color: var(--muted);
+      font-size: 1.02rem;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .dm-badge {
+      font-family: 'Cinzel Decorative', Georgia, serif;
+      font-size: 0.72rem;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(73, 182, 138, 0.65);
+      color: #9df0ce;
+      background: rgba(20, 66, 48, 0.45);
+      display: none;
+    }
+
+    body.dm-logged .dm-badge { display: inline-block; }
+
+    .app, .dm-screen {
+      max-width: 1120px;
+      margin: 0 auto;
+      position: relative;
+      z-index: 1;
+    }
+
+    .dm-screen { display: none; }
+    body.dm-view .app { display: none; }
+    body.dm-view .dm-screen { display: block; }
+
+    .card-box {
+      background: var(--panel);
+      border: 1px solid rgba(226, 190, 106, 0.38);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow:
+        0 14px 36px rgba(0, 0, 0, 0.55),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+      backdrop-filter: blur(8px);
+    }
+
+    .stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      max-width: 780px;
+      margin: 0 auto;
+    }
+
+    .wheel-wrap {
+      position: relative;
+      width: min(540px, 92vw);
+      aspect-ratio: 1 / 1;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      padding: 12px;
+      background: radial-gradient(circle, rgba(226, 190, 106, 0.22), rgba(226, 190, 106, 0.04) 68%, transparent 72%);
+      box-shadow: 0 0 48px rgba(123, 63, 160, 0.35), 0 0 24px rgba(226, 190, 106, 0.18);
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      border-radius: 50%;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button {
+      font-family: 'Cinzel Decorative', Georgia, serif;
+      font-size: 0.82rem;
+      letter-spacing: 0.05em;
+      padding: 10px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(226, 190, 106, 0.55);
+      background: linear-gradient(135deg, #6d2899, #43185e);
+      color: #fff5dc;
+      cursor: pointer;
+      transition: transform 0.14s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.12);
+      box-shadow: 0 6px 18px rgba(226, 190, 106, 0.25);
+    }
+
+    button.primary {
+      background: linear-gradient(135deg, #d4a84f, #9c6f21);
+      color: #190c26;
+      font-weight: 700;
+      border-color: #ffe5a3;
+      padding: 12px 24px;
+      font-size: 0.95rem;
+    }
+
+    button.sec {
+      background: rgba(54, 24, 82, 0.85);
+      border-color: rgba(226, 190, 106, 0.32);
+      color: var(--text);
+    }
+
+    button.dm-btn {
+      background: linear-gradient(135deg, #3b1957, #220d36);
+      border-color: var(--gold);
+      color: #ffe8ad;
+    }
+
+    .meta-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 14px;
+      font-size: 0.98rem;
+      color: var(--muted);
+    }
+
+    .meta-bar label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .status {
+      font-size: 0.92rem;
+      color: var(--gold);
+      text-align: center;
+    }
+
+    .tarot-reading {
+      width: 100%;
+      background: linear-gradient(180deg, rgba(44, 19, 68, 0.95), rgba(22, 9, 36, 0.96));
+      border: 1px solid rgba(226, 190, 106, 0.65);
+      border-radius: 14px;
+      padding: 18px 20px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(226, 190, 106, 0.18);
+      animation: fadeReveal 0.35s ease;
+    }
+
+    .tarot-reading.inv {
+      border-color: rgba(217, 78, 103, 0.85);
+    }
+
+    .tarot-badge {
+      display: inline-block;
+      font-family: 'Cinzel Decorative', Georgia, serif;
+      font-size: 0.72rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(226, 190, 106, 0.6);
+      color: var(--gold);
+      margin-bottom: 8px;
+    }
+
+    .tarot-reading.inv .tarot-badge {
+      border-color: rgba(242, 122, 145, 0.8);
+      color: #ff9cb0;
+    }
+
+    .tarot-reading h3 {
+      margin: 0 0 8px;
+      font-family: 'Cinzel Decorative', Georgia, serif;
+      font-size: 1.35rem;
+      color: #fff3d1;
+    }
+
+    .tarot-reading p {
+      margin: 0;
+      line-height: 1.45;
+      font-size: 1.12rem;
+    }
+
+    #usedBox, .history {
+      width: 100%;
+      padding: 12px 16px;
+      background: rgba(20, 9, 32, 0.85);
+      border: 1px solid rgba(226, 190, 106, 0.28);
+      border-radius: 12px;
+      font-size: 0.98rem;
+      color: var(--muted);
+    }
+
+    #usedBox b, .history b { color: var(--gold); }
+    .history ul { margin: 6px 0 0; padding-left: 18px; }
+    .history li { margin: 3px 0; }
+
+    /* Pantalla exclusiva del DM */
+    .dm-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .dm-header h2 {
+      margin: 0;
+      font-family: 'Cinzel Decorative', Georgia, serif;
+      color: var(--gold);
+      font-size: 1.35rem;
+    }
+
+    .dm-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .dm-summary {
+      font-size: 0.98rem;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    .card-checklist {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 10px;
+    }
+
+    .card-check-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: rgba(18, 8, 30, 0.85);
+      border: 1px solid rgba(226, 190, 106, 0.35);
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .card-check-item.is-spent {
+      opacity: 0.65;
+      border-color: rgba(217, 78, 103, 0.55);
+      background: rgba(45, 13, 25, 0.55);
+    }
+
+    .card-check-item input[type="checkbox"] {
+      width: 19px;
+      height: 19px;
+      margin-top: 2px;
+      accent-color: var(--gold);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .card-check-title {
+      font-family: 'Cinzel Decorative', Georgia, serif;
+      font-size: 0.88rem;
+      color: #fff3d1;
+      display: block;
+    }
+
+    .card-check-sub {
+      font-size: 0.92rem;
+      color: var(--muted);
+      display: block;
+      margin-top: 3px;
+    }
+
+    .card-state-pill {
+      margin-left: auto;
+      font-size: 0.75rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(226, 190, 106, 0.45);
+      color: var(--gold);
+      white-space: nowrap;
+    }
+
+    .card-check-item.is-spent .card-state-pill {
+      border-color: rgba(242, 122, 145, 0.7);
+      color: #ff9cb0;
+    }
+
+    /* Modal login DM */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(7, 3, 12, 0.78);
+      display: none;
+      place-items: center;
+      z-index: 50;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open { display: grid; }
+
+    .modal-box {
+      width: min(400px, 100%);
+      background: #200f33;
+      border: 1px solid var(--gold);
+      border-radius: 14px;
+      padding: 22px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+    }
+
+    .modal-box h3 {
+      margin: 0 0 8px;
+      font-family: 'Cinzel Decorative', Georgia, serif;
+      color: var(--gold);
+    }
+
+    .modal-box input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(226, 190, 106, 0.45);
+      background: #11071c;
+      color: #fff;
+      font-size: 16px;
+      margin: 10px 0 12px;
+    }
+
+    .modal-error {
+      color: #ff9cb0;
+      font-size: 0.92rem;
+      min-height: 20px;
+      margin-bottom: 8px;
+    }
+
+    @keyframes fadeReveal {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    input[type=file] { display: none; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-title">
+      <h1>Arcana del Flautista</h1>
+      <p>La rueda gira entre sombras y oro — sincronizada para toda la mesa</p>
+    </div>
+    <div class="topbar-actions">
+      <span class="dm-badge">Sesión DM activa</span>
+      <button id="btnOpenDm" class="dm-btn">Inicia DM</button>
+    </div>
+  </header>
+
+  <!-- Vista principal (Jugadores / Mesa) -->
+  <main class="app">
+    <section class="stage card-box">
+      <div class="wheel-wrap">
+        <canvas id="c" width="560" height="560"></canvas>
+      </div>
+
+      <div class="controls">
+        <button id="btnSpin" class="primary">Invocar Giro</button>
+        <button id="btnReload" class="sec">Recargar nube</button>
+        <button id="btnExport" class="sec">Exportar JSON</button>
+        <button id="btnImport" class="sec">Importar JSON</button>
+        <input type="file" id="fileImport" accept=".json,application/json">
+      </div>
+
+      <div class="meta-bar">
+        <label><input type="checkbox" id="sp" checked> Gastar carta al revelar</label>
+        <span id="n"></span>
+      </div>
+
+      <div class="status" id="st">Consultando el oráculo (Supabase)...</div>
+
+      <div class="tarot-reading" id="r">
+        <span class="tarot-badge">Mesa de adivinación</span>
+        <h3>Gira la ruleta</h3>
+        <p>El destino de la partida aguarda tras el próximo giro.</p>
+      </div>
+
+      <div id="usedBox"><b>Arcanos gastados:</b> <span id="usedList">ninguno</span></div>
+
+      <div class="history">
+        <b>Crónica de tiradas (esta sesión):</b>
+        <ul id="historyList"><li>Sin tiradas registradas aún.</li></ul>
+      </div>
+    </section>
+  </main>
+
+  <!-- Pantalla exclusiva del DM -->
+  <section class="dm-screen card-box" id="dmScreen">
+    <div class="dm-header">
+      <div>
+        <h2>Sala del DM — Control de Arcanos</h2>
+        <div class="dm-summary" id="dmSummary">Marca las cartas disponibles y desmarca las gastadas.</div>
+      </div>
+      <div class="controls">
+        <button id="btnSaveDm" class="primary">Guardar cambios</button>
+        <button id="btnBackWheel" class="sec">Volver a la ruleta</button>
+        <button id="btnLogoutDm" class="sec">Cerrar sesión DM</button>
+      </div>
+    </div>
+
+    <div class="dm-toolbar">
+      <button id="btnCheckAll" class="sec">Recuperar todas</button>
+      <button id="btnUncheckAll" class="sec">Desmarcar todas</button>
+      <button id="btnInvertChecks" class="sec">Invertir selección</button>
+    </div>
+
+    <div class="card-checklist" id="cardChecklist"></div>
+  </section>
+
+  <!-- Modal de inicio de sesión DM -->
+  <div class="modal-backdrop" id="dmModal" aria-hidden="true">
+    <div class="modal-box">
+      <h3>Acceso del DM</h3>
+      <p style="margin:0;color:var(--muted);font-size:1rem">Introduce la clave del Dungeon Master para abrir el gestor de cartas.</p>
+      <input type="password" id="dmPassInput" placeholder="Clave del DM" autocomplete="current-password">
+      <div class="modal-error" id="dmError"></div>
+      <div class="controls" style="justify-content:flex-end">
+        <button id="btnCancelDm" class="sec">Cancelar</button>
+        <button id="btnConfirmDm" class="primary">Entrar</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+    const SUPABASE_URL = 'https://wyczqkyjonhriucsiopa.supabase.co';
+    const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_kNzDIPTTaglezCuRHR-QzA_JXqQr1vI';
+    const PARTIDA_ID = 'flautista';
+    const BACKUP_KEY = 'rf_flautista_backup_v1';
+    const DM_PASSCODE = 'flautista-dm'; // Cambia esta clave antes de publicar
+
+    const D = `0 El Loco|TS Sab CD 18 (30 ft): cada turno 1d6; 1-2 atacan a un aliado, 3-4 bailan, 5-6 huyen|TS Sab CD 18 (30 ft): cada turno 1d6; 1-2 atacan a un aliado, 3-4 bailan, 5-6 huyen, y además desventaja en todas sus tiradas durante 1 ronda
 I El Mago|Lanza gratis un conjuro de nivel 3 o menor|Lanza gratis un conjuro de nivel 6 o menor, elegido al azar
 II La Sacerdotisa|Un jugador: TS Sab o dice la verdad y recibe 4d8 de daño psíquico|Un jugador: TS Sab o no puede lanzar conjuros durante 2 turnos
 III La Emperatriz|Hechiza a 1d4+2 NPCs, que luchan por él|Hechiza a 2d4+2 parroquianos y a un jugador (TS Sab) durante 1 turno
@@ -48,177 +544,498 @@ XIX El Sol|TS Con o cegados 1 ronda; revela criaturas invisibles|TS Con o cegado
 XX El Juicio|Parroquianos caídos se levantan con 10 PG bajo su control|Parroquianos caídos se levantan con 25 PG bajo su control y atacan con ventaja
 XXI El Mundo|Repite el efecto normal de una carta ya gastada|Repite el efecto invertido de una carta ya gastada`;
 
-const d=document.getElementById('d'),c=document.getElementById('c'),x=c.getContext('2d'),r=document.getElementById('r'),st=document.getElementById('st');
-let it=[],rem=[],spent=[],ang=0,busy=0,fileHandle=null,serverMode=false;
+    const c = document.getElementById('c');
+    const x = c.getContext('2d');
+    const r = document.getElementById('r');
+    const st = document.getElementById('st');
+    const spCheckbox = document.getElementById('sp');
+    const historyList = document.getElementById('historyList');
+    const cardChecklist = document.getElementById('cardChecklist');
+    const dmSummary = document.getElementById('dmSummary');
+    const dmModal = document.getElementById('dmModal');
+    const dmPassInput = document.getElementById('dmPassInput');
+    const dmError = document.getElementById('dmError');
+    const btnOpenDm = document.getElementById('btnOpenDm');
 
-function parseDeck(text){
-  return text.split('\n').map(s=>s.trim()).filter(Boolean).map(s=>{
-    const [a,b,e]=s.split('|').map(v=>v.trim());
-    return {t:a,n:b||'',i:e||''};
-  });
-}
+    const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
-function setStatus(msg){st.textContent=msg;}
+    let deckText = D;
+    let it = [];
+    let rem = [];
+    let spent = [];
+    let draftAvailable = new Set();
+    let sessionHistory = [];
+    let ang = 0;
+    let busy = 0;
+    let lastSeenNonce = 0;
+    let isDmLogged = sessionStorage.getItem('rf_dm_auth') === '1';
 
-function hydrateState(obj){
-  const hasDeck = obj && typeof obj.deck === 'string' && obj.deck.trim().length > 0;
-  d.value = hasDeck ? obj.deck : D;
-  it = parseDeck(d.value);
-  spent = (obj && Array.isArray(obj.spent)) ? obj.spent.filter(t => it.some(card => card.t === t)) : [];
-  rebuildRemaining();
-  renderUsed();
-  draw();
-}
-
-function rebuildRemaining(){
-  const spentSet=new Set(spent);
-  rem=[];
-  it.forEach((card,idx)=>{if(!spentSet.has(card.t))rem.push(idx);});
-}
-
-function renderUsed(){
-  document.getElementById('usedList').textContent=spent.length?spent.join(', '):'ninguna';
-}
-
-async function saveEstadoJson(){
-  const payload={deck:d.value,spent,updatedAt:new Date().toISOString()};
-  try{localStorage.setItem('rf_estado_backup',JSON.stringify(payload));}catch(e){}
-
-  if(serverMode){
-    try{
-      const res=await fetch('./Estado.json',{
-        method:'POST',
-        headers:{'Content-Type':'application/json'},
-        body:JSON.stringify(payload,null,2)
-      });
-      if(res.ok){setStatus('Guardado en Estado.json (servidor local).');return;}
-    }catch(e){}
-  }
-
-  if(fileHandle){
-    try{
-      const writable=await fileHandle.createWritable();
-      await writable.write(JSON.stringify(payload,null,2));
-      await writable.close();
-      setStatus('Guardado en Estado.json (archivo vinculado).');
-      return;
-    }catch(e){
-      setStatus('No se pudo escribir Estado.json (vuelve a vincularlo).');
+    function setStatus(msg) {
+      st.textContent = msg;
     }
-  }else{
-    setStatus('Sin escritura directa en disco: usa el servidor local o pulsa "Vincular Estado.json".');
-  }
-}
 
-async function reloadFromDisk(){
-  if(location.protocol!=='file:'){
-    try{
-      const res=await fetch('./Estado.json?t='+Date.now(),{cache:'no-store'});
-      if(res.ok){
-        const data=await res.json();
-        serverMode=true;
-        hydrateState(data);
-        setStatus('Cargado desde Estado.json (servidor local).');
+    function parseDeck(text) {
+      return text
+        .split('\n')
+        .map(s => s.trim())
+        .filter(Boolean)
+        .map(s => {
+          const [a, b, e] = s.split('|').map(v => (v || '').trim());
+          return { t: a || 'Sin título', n: b || '', i: e || '' };
+        });
+    }
+
+    function rebuildRemaining() {
+      const spentSet = new Set(spent);
+      rem = [];
+      it.forEach((card, idx) => {
+        if (!spentSet.has(card.t)) rem.push(idx);
+      });
+    }
+
+    function renderUsed() {
+      document.getElementById('usedList').textContent = spent.length ? spent.join(' · ') : 'ninguno';
+    }
+
+    function pushHistory(card) {
+      if (!card || !card.t) return;
+      const tag = card.inv ? 'Invertida' : 'Normal';
+      const entry = `${card.t} (${tag})`;
+      if (sessionHistory[0] === entry) return;
+      sessionHistory.unshift(entry);
+      sessionHistory = sessionHistory.slice(0, 8);
+      historyList.innerHTML = sessionHistory.map(item => `<li>${item}</li>`).join('');
+    }
+
+    function renderLastCard(card, recordHist = true) {
+      if (!card || !card.t) return;
+      const inv = Boolean(card.inv);
+      r.className = `tarot-reading${inv ? ' inv' : ''}`;
+      r.innerHTML = `
+        <span class="tarot-badge">${inv ? 'Arcano Invertido' : 'Arcano Normal'}</span>
+        <h3>${card.t}</h3>
+        <p>${inv ? (card.i || '') : (card.n || '')}</p>
+      `;
+      if (recordHist) pushHistory(card);
+    }
+
+    function renderDmChecklist() {
+      const spentSet = new Set(spent);
+      if (!draftAvailable.size && it.length) {
+        it.forEach(card => {
+          if (!spentSet.has(card.t)) draftAvailable.add(card.t);
+        });
+      }
+
+      const total = it.length;
+      const availCount = it.filter(card => draftAvailable.has(card.t)).length;
+      dmSummary.textContent = `${availCount} disponibles · ${total - availCount} desmarcadas (gastadas) de ${total} cartas.`;
+
+      cardChecklist.innerHTML = '';
+      it.forEach((card) => {
+        const checked = draftAvailable.has(card.t);
+        const label = document.createElement('label');
+        label.className = `card-check-item${checked ? '' : ' is-spent'}`;
+
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = checked;
+        cb.addEventListener('change', () => {
+          if (cb.checked) draftAvailable.add(card.t);
+          else draftAvailable.delete(card.t);
+          renderDmChecklist();
+        });
+
+        const textWrap = document.createElement('span');
+        textWrap.innerHTML = `
+          <span class="card-check-title">${card.t}</span>
+          <span class="card-check-sub">${card.n || 'Sin descripción'}</span>
+        `;
+
+        const pill = document.createElement('span');
+        pill.className = 'card-state-pill';
+        pill.textContent = checked ? 'En mazo' : 'Gastada';
+
+        label.appendChild(cb);
+        label.appendChild(textWrap);
+        label.appendChild(pill);
+        cardChecklist.appendChild(label);
+      });
+    }
+
+    function syncDraftFromState() {
+      const spentSet = new Set(spent);
+      draftAvailable = new Set(it.filter(card => !spentSet.has(card.t)).map(card => card.t));
+      renderDmChecklist();
+    }
+
+    function hydrateState(obj) {
+      const hasDeck = obj && typeof obj.deck === 'string' && obj.deck.trim().length > 0;
+      deckText = hasDeck ? obj.deck : D;
+      it = parseDeck(deckText);
+      const rawSpent = obj && Array.isArray(obj.spent) ? obj.spent : [];
+      spent = rawSpent.filter(t => it.some(card => card.t === t));
+      rebuildRemaining();
+      renderUsed();
+      syncDraftFromState();
+      draw();
+    }
+
+    function draw() {
+      const size = 560;
+      const cx = size / 2;
+      const cy = size / 2;
+      const outerR = 266;
+      const wheelR = 244;
+      const innerR = 44;
+
+      x.clearRect(0, 0, size, size);
+
+      const ringGrad = x.createRadialGradient(cx, cy, wheelR - 10, cx, cy, outerR + 8);
+      ringGrad.addColorStop(0, '#c89d45');
+      ringGrad.addColorStop(0.55, '#f6de9c');
+      ringGrad.addColorStop(1, '#6f4e18');
+      x.beginPath();
+      x.arc(cx, cy, outerR, 0, Math.PI * 2);
+      x.fillStyle = ringGrad;
+      x.fill();
+
+      for (let i = 0; i < 44; i++) {
+        const a = (i * Math.PI * 2) / 44;
+        x.beginPath();
+        x.moveTo(cx + Math.cos(a) * (wheelR + 2), cy + Math.sin(a) * (wheelR + 2));
+        x.lineTo(cx + Math.cos(a) * (outerR - 3), cy + Math.sin(a) * (outerR - 3));
+        x.strokeStyle = i % 2 === 0 ? '#241033' : 'rgba(36, 16, 51, 0.55)';
+        x.lineWidth = i % 2 === 0 ? 2 : 1;
+        x.stroke();
+      }
+
+      const n = rem.length;
+      document.getElementById('n').textContent = `${n} arcanos restantes · ${spent.length} gastados`;
+
+      if (!n) {
+        x.beginPath();
+        x.arc(cx, cy, wheelR, 0, Math.PI * 2);
+        x.fillStyle = '#241136';
+        x.fill();
+        x.fillStyle = '#f6de9c';
+        x.font = '600 22px "Cinzel Decorative", Georgia, serif';
+        x.textAlign = 'center';
+        x.fillText('Baraja Agotada', cx, cy + 7);
         return;
       }
-    }catch(e){}
-  }
-  if(fileHandle){
-    try{
-      const file=await fileHandle.getFile();
-      const data=JSON.parse(await file.text());
-      hydrateState(data);
-      setStatus('Cargado desde Estado.json (archivo vinculado).');
-      return;
-    }catch(e){}
-  }
-  try{
-    const bak=JSON.parse(localStorage.getItem('rf_estado_backup')||'null');
-    if(bak){hydrateState(bak);setStatus('Cargado desde respaldo local (vincula Estado.json para guardar en disco).');return;}
-  }catch(e){}
-  hydrateState({deck:D,spent:[]});
-  setStatus('Estado inicial cargado (no se encontró Estado.json).');
-}
 
-async function linkEstadoJson(){
-  if(!window.showOpenFilePicker){
-    alert('Tu navegador no soporta escritura directa en archivos. Usa el servidor local incluido.');
-    return;
-  }
-  try{
-    const [handle]=await window.showOpenFilePicker({
-      types:[{description:'JSON',accept:{'application/json':['.json']}}],
-      multiple:false
-    });
-    fileHandle=handle;
-    const file=await fileHandle.getFile();
-    const data=JSON.parse(await file.text());
-    hydrateState(data);
-    setStatus('Vinculado a '+file.name+'. Cada giro actualizará el archivo.');
-  }catch(e){}
-}
+      const s = (Math.PI * 2) / n;
+      const palette = [
+        ['#4c1d6b', '#2b0f3f'],
+        ['#6d234a', '#3d1129'],
+        ['#263b6e', '#142142'],
+        ['#5c3b1b', '#331f0c'],
+        ['#2b544c', '#162e29']
+      ];
 
-function applyDeck(resetSpent){
-  it=parseDeck(d.value);
-  if(resetSpent)spent=[];
-  else spent=spent.filter(t=>it.some(card=>card.t===t));
-  rebuildRemaining();
-  renderUsed();
-  draw();
-  r.innerHTML='Gira la ruleta.';
-  saveEstadoJson();
-}
+      for (let k = 0; k < n; k++) {
+        const a = ang + k * s;
+        const [c1, c2] = palette[k % palette.length];
+        const segGrad = x.createRadialGradient(cx, cy, innerR, cx, cy, wheelR);
+        segGrad.addColorStop(0, c2);
+        segGrad.addColorStop(1, c1);
 
-function resetDeck(){
-  spent=[];
-  rebuildRemaining();
-  renderUsed();
-  draw();
-  r.innerHTML='Mazo restaurado.';
-  saveEstadoJson();
-}
+        x.beginPath();
+        x.moveTo(cx, cy);
+        x.arc(cx, cy, wheelR, a, a + s);
+        x.closePath();
+        x.fillStyle = segGrad;
+        x.fill();
+        x.lineWidth = 2;
+        x.strokeStyle = 'rgba(235, 204, 126, 0.72)';
+        x.stroke();
 
-function draw(){
-  x.clearRect(0,0,560,560);
-  const n=rem.length;
-  document.getElementById('n').textContent=n+' cartas ('+spent.length+' gastadas)';
-  if(!n){x.fillStyle='#fff';x.font='18px Georgia';x.fillText('Baraja agotada',220,280);return;}
-  const s=2*Math.PI/n;
-  for(let k=0;k<n;k++){
-    const a=ang+k*s;
-    x.beginPath();x.moveTo(280,280);x.arc(280,280,250,a,a+s);
-    x.fillStyle='hsl('+(k*360/n)+',45%,'+(k%2?30:38)+'%)';
-    x.fill();x.strokeStyle='#1b1026';x.stroke();
-    x.save();x.translate(280,280);x.rotate(a+s/2);x.fillStyle='#fff';
-    x.font=(n>16?12:15)+'px Georgia';x.textAlign='right';
-    x.fillText(it[rem[k]].t.slice(0,24),240,5);x.restore();
-  }
-  x.beginPath();x.moveTo(280,18);x.lineTo(268,-2);x.lineTo(292,-2);x.fillStyle='#fff';x.fill();
-  x.beginPath();x.moveTo(266,6);x.lineTo(294,6);x.lineTo(280,40);x.fill();
-}
+        x.save();
+        x.translate(cx, cy);
+        x.rotate(a + s / 2);
+        x.fillStyle = '#fff5dc';
+        x.font = `${n > 16 ? 12.5 : 15}px "Cormorant Garamond", Georgia, serif`;
+        x.textAlign = 'right';
+        x.textBaseline = 'middle';
+        x.fillText(it[rem[k]].t.slice(0, 24), wheelR - 14, 0);
+        x.restore();
+      }
 
-function spin(){
-  if(busy||!rem.length)return;
-  busy=1;
-  const n=rem.length,s=2*Math.PI/n,k=Math.floor(Math.random()*n),a0=ang;
-  const a1=-Math.PI/2-(k+.2+Math.random()*.6)*s-2*Math.PI*(6+Math.random()*3),t0=performance.now();
-  (function f(t){
-    const p=Math.min(1,(t-t0)/4500);
-    ang=a0+(a1-a0)*(1-Math.pow(1-p,3));
-    draw();
-    if(p<1)return requestAnimationFrame(f);
-    const q=it[rem[k]],inv=q.i&&Math.random()<.25;
-    r.className=inv?'inv':'';r.id='r';
-    r.innerHTML='<h3>'+q.t+(inv?' (INVERTIDA)':'')+'</h3>'+(inv?q.i:q.n);
-    if(document.getElementById('sp').checked){
-      if(!spent.includes(q.t))spent.push(q.t);
-      rem.splice(k,1);
-      renderUsed();
-      saveEstadoJson();
+      const hubGrad = x.createRadialGradient(cx - 8, cy - 8, 4, cx, cy, innerR);
+      hubGrad.addColorStop(0, '#fff0be');
+      hubGrad.addColorStop(0.55, '#c99b42');
+      hubGrad.addColorStop(1, '#583b12');
+      x.beginPath();
+      x.arc(cx, cy, innerR, 0, Math.PI * 2);
+      x.fillStyle = hubGrad;
+      x.fill();
+      x.lineWidth = 3;
+      x.strokeStyle = '#1b0c29';
+      x.stroke();
+
+      x.fillStyle = '#1b0c29';
+      x.font = '700 18px "Cinzel Decorative", Georgia, serif';
+      x.textAlign = 'center';
+      x.textBaseline = 'middle';
+      x.fillText('✦', cx, cy + 1);
+
+      x.save();
+      x.shadowColor = 'rgba(0, 0, 0, 0.65)';
+      x.shadowBlur = 10;
+      x.beginPath();
+      x.moveTo(cx, 44);
+      x.lineTo(cx - 18, 4);
+      x.lineTo(cx + 18, 4);
+      x.closePath();
+      x.fillStyle = '#ffe59e';
+      x.fill();
+      x.lineWidth = 2;
+      x.strokeStyle = '#3b2408';
+      x.stroke();
+      x.restore();
     }
-    ang=0;busy=0;setTimeout(draw,300);
-  })(t0);
-}
 
-reloadFromDisk();
-</script></body></html>
+    function applyRow(row) {
+      if (!row || busy) return;
+      hydrateState({
+        deck: row.deck,
+        spent: Array.isArray(row.spent) ? row.spent : []
+      });
+
+      const nonce = Number(row.spin_nonce || 0);
+      if (row.last_card && (nonce > lastSeenNonce || lastSeenNonce === 0)) {
+        const shouldRecord = nonce > lastSeenNonce;
+        lastSeenNonce = nonce;
+        renderLastCard(row.last_card, shouldRecord);
+      }
+    }
+
+    async function loadFromCloud() {
+      const { data, error } = await supabase
+        .from('partidas')
+        .select('id, deck, spent, last_card, spin_nonce')
+        .eq('id', PARTIDA_ID)
+        .maybeSingle();
+
+      if (error) {
+        setStatus(`Oráculo sin señal (${error.message}) — respaldo local activo.`);
+        try {
+          const bak = JSON.parse(localStorage.getItem(BACKUP_KEY) || 'null');
+          hydrateState(bak || { deck: D, spent: [] });
+        } catch (_) {
+          hydrateState({ deck: D, spent: [] });
+        }
+        return;
+      }
+
+      if (!data) {
+        hydrateState({ deck: D, spent: [] });
+        await saveToCloud(null, false);
+        return;
+      }
+
+      applyRow(data);
+      setStatus('Sincronizado con el oráculo (Supabase en vivo).');
+    }
+
+    async function saveToCloud(lastCard = null, bumpSpin = false) {
+      if (bumpSpin) lastSeenNonce += 1;
+
+      const payload = {
+        id: PARTIDA_ID,
+        deck: deckText && deckText.trim().length ? deckText : D,
+        spent,
+        spin_nonce: lastSeenNonce
+      };
+      if (lastCard) payload.last_card = lastCard;
+
+      try { localStorage.setItem(BACKUP_KEY, JSON.stringify(payload)); } catch (_) {}
+
+      const { error } = await supabase
+        .from('partidas')
+        .upsert(payload, { onConflict: 'id' });
+
+      if (error) {
+        setStatus(`Error al grabar en la nube: ${error.message}`);
+      } else {
+        setStatus('Cambios guardados en Supabase.');
+      }
+    }
+
+    function spin() {
+      if (busy || !rem.length) return;
+      busy = 1;
+
+      const n = rem.length;
+      const s = (Math.PI * 2) / n;
+      const k = Math.floor(Math.random() * n);
+      const a0 = ang;
+      const a1 = -Math.PI / 2 - (k + 0.2 + Math.random() * 0.6) * s - Math.PI * 2 * (6 + Math.random() * 3);
+      const t0 = performance.now();
+
+      function frame(t) {
+        const p = Math.min(1, (t - t0) / 4600);
+        ang = a0 + (a1 - a0) * (1 - Math.pow(1 - p, 3));
+        draw();
+
+        if (p < 1) {
+          requestAnimationFrame(frame);
+          return;
+        }
+
+        const q = it[rem[k]];
+        const inv = Boolean(q.i && Math.random() < 0.25);
+        const cardResult = { t: q.t, n: q.n, i: q.i, inv };
+        renderLastCard(cardResult, true);
+
+        if (spCheckbox.checked && !spent.includes(q.t)) {
+          spent.push(q.t);
+          rem.splice(k, 1);
+          renderUsed();
+          syncDraftFromState();
+        }
+
+        ang = 0;
+        busy = 0;
+        draw();
+        saveToCloud(cardResult, true);
+      }
+
+      requestAnimationFrame(frame);
+    }
+
+    function updateDmAuthUI() {
+      document.body.classList.toggle('dm-logged', isDmLogged);
+      btnOpenDm.textContent = isDmLogged ? 'Sala DM' : 'Inicia DM';
+    }
+
+    function openDmModal() {
+      if (isDmLogged) {
+        document.body.classList.add('dm-view');
+        renderDmChecklist();
+        return;
+      }
+      dmError.textContent = '';
+      dmPassInput.value = '';
+      dmModal.classList.add('open');
+      dmModal.setAttribute('aria-hidden', 'false');
+      setTimeout(() => dmPassInput.focus(), 50);
+    }
+
+    function closeDmModal() {
+      dmModal.classList.remove('open');
+      dmModal.setAttribute('aria-hidden', 'true');
+    }
+
+    function confirmDmLogin() {
+      if (dmPassInput.value === DM_PASSCODE) {
+        isDmLogged = true;
+        sessionStorage.setItem('rf_dm_auth', '1');
+        updateDmAuthUI();
+        closeDmModal();
+        document.body.classList.add('dm-view');
+        renderDmChecklist();
+      } else {
+        dmError.textContent = 'Clave incorrecta.';
+      }
+    }
+
+    async function saveDmChanges() {
+      spent = it.filter(card => !draftAvailable.has(card.t)).map(card => card.t);
+      rebuildRemaining();
+      renderUsed();
+      draw();
+      await saveToCloud(null, false);
+      renderDmChecklist();
+      alert('Cambios del mazo guardados en Supabase.');
+    }
+
+    function exportJson() {
+      const payload = { deck: deckText, spent, updatedAt: new Date().toISOString() };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'Estado.json';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    function importJson(ev) {
+      const file = ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          const stObj = JSON.parse(reader.result);
+          hydrateState(stObj);
+          await saveToCloud(null, false);
+          setStatus('Crónica importada y guardada en Supabase.');
+        } catch (_) {
+          alert('Archivo JSON no válido.');
+        }
+      };
+      reader.readAsText(file);
+      ev.target.value = '';
+    }
+
+    btnOpenDm.addEventListener('click', openDmModal);
+    document.getElementById('btnCancelDm').addEventListener('click', closeDmModal);
+    document.getElementById('btnConfirmDm').addEventListener('click', confirmDmLogin);
+    dmPassInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') confirmDmLogin(); });
+
+    document.getElementById('btnBackWheel').addEventListener('click', () => {
+      document.body.classList.remove('dm-view');
+    });
+    document.getElementById('btnLogoutDm').addEventListener('click', () => {
+      isDmLogged = false;
+      sessionStorage.removeItem('rf_dm_auth');
+      document.body.classList.remove('dm-view');
+      updateDmAuthUI();
+    });
+
+    document.getElementById('btnCheckAll').addEventListener('click', () => {
+      draftAvailable = new Set(it.map(card => card.t));
+      renderDmChecklist();
+    });
+    document.getElementById('btnUncheckAll').addEventListener('click', () => {
+      draftAvailable = new Set();
+      renderDmChecklist();
+    });
+    document.getElementById('btnInvertChecks').addEventListener('click', () => {
+      const next = new Set();
+      it.forEach(card => { if (!draftAvailable.has(card.t)) next.add(card.t); });
+      draftAvailable = next;
+      renderDmChecklist();
+    });
+    document.getElementById('btnSaveDm').addEventListener('click', saveDmChanges);
+
+    document.getElementById('btnSpin').addEventListener('click', spin);
+    document.getElementById('btnReload').addEventListener('click', loadFromCloud);
+    document.getElementById('btnExport').addEventListener('click', exportJson);
+    document.getElementById('btnImport').addEventListener('click', () => document.getElementById('fileImport').click());
+    document.getElementById('fileImport').addEventListener('change', importJson);
+
+    supabase
+      .channel('partidas-flautista')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'partidas', filter: `id=eq.${PARTIDA_ID}` },
+        (payload) => {
+          if (payload.new) {
+            applyRow(payload.new);
+            setStatus('Actualizado en tiempo real desde Supabase.');
+          }
+        }
+      )
+      .subscribe();
+
+    setInterval(() => {
+      if (!busy) loadFromCloud();
+    }, 6000);
+
+    updateDmAuthUI();
+    await loadFromCloud();
+  </script>
+</body>
+</html>
