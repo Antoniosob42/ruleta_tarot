@@ -210,19 +210,6 @@
       color: var(--muted);
     }
 
-    .meta-bar label {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      cursor: pointer;
-    }
-
-    .status {
-      font-size: 0.92rem;
-      color: var(--gold);
-      text-align: center;
-    }
-
     .tarot-reading {
       width: 100%;
       background: linear-gradient(180deg, rgba(44, 19, 68, 0.95), rgba(22, 9, 36, 0.96));
@@ -533,7 +520,6 @@
       </div>
 
       <div class="meta-bar">
-        <label><input type="checkbox" id="sp" checked> Gastar carta al revelar</label>
         <span id="n"></span>
       </div>
 
@@ -644,7 +630,6 @@ XXI El Mundo|Repite el efecto normal de una carta ya gastada|Repite el efecto in
     const x = c.getContext('2d');
     const r = document.getElementById('r');
     const st = document.getElementById('st');
-    const spCheckbox = document.getElementById('sp');
     const historyList = document.getElementById('historyList');
     const cardChecklist = document.getElementById('cardChecklist');
     const dmSummary = document.getElementById('dmSummary');
@@ -1008,7 +993,7 @@ XXI El Mundo|Repite el efecto normal de una carta ya gastada|Repite el efecto in
         const cardResult = { t: q.t, n: q.n, i: q.i, inv };
         renderLastCard(cardResult, true);
 
-        if (spCheckbox.checked && !spent.includes(q.t)) {
+        if (!spent.includes(q.t)) {
           spent.push(q.t);
           rem.splice(k, 1);
           renderUsed();
